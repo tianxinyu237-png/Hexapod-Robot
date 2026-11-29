@@ -44,3 +44,7 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# Keil 自动备份
+*.bak[0-9]*
+*.uvprojx.bak*
