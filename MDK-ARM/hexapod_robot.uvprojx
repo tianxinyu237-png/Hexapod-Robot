@@ -415,6 +415,16 @@
               <FilePath>..\Core\Src\app_debug.c</FilePath>
             </File>
             <File>
+              <FileName>app_debug_cal.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_debug_cal.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_debug_probe.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_debug_probe.c</FilePath>
+            </File>
+            <File>
               <FileName>app_pad.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Core\Src\app_pad.c</FilePath>
