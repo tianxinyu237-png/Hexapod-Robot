@@ -400,6 +400,31 @@
               <FilePath>../Core/Src/main.c</FilePath>
             </File>
             <File>
+              <FileName>app_fault.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_fault.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_selftest.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_selftest.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_debug.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_debug.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_pad.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_pad.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_gait.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\app_gait.c</FilePath>
+            </File>
+            <File>
               <FileName>stm32f4xx_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/stm32f4xx_it.c</FilePath>
