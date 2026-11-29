@@ -567,9 +567,40 @@ static void Pad_FeedByte(uint8_t b)
              *
              * 正确顺序：这里只打断正在跑的插值，总闸等主循环真正拿到
              * 控制权（dbg_mode=1，见 while 循环头部）之后再开。 */
-            g_servo_abort = 1u;    /* 打断正在进行的那一帧插值 */
-            dbg_dirty = 1u;
-            dbg_tick  = HAL_GetTick();
+            /* ★★ 2026-11-29：DBG_HB 不能被当成"要接管"的命令。
+             *
+             *   bridge 每秒发一包 0x08 问「板子还活着吗」。如果这里不设防，
+             *   每包都把 dbg_dirty 置 1 → 主循环顶部 dbg_mode=1 →
+             *   此后永远走 Debug_Loop(); continue;，步态彻底停住、
+             *   gait_cycles 不涨、cyc 状态行一个字都不发。
+             *
+             *   外表现就是「串口只剩 [HB]、板子像死了」，而且只要 bridge
+             *   活着就永远恢复不了 —— 排查时极易误判成 I2C 死锁或供电。
+             *   :127 的注释本来就是这么设计的（"不接管、不续超时、不动总闸"），
+             *   这里只是把漏掉的排除补上：心跳既不打插值、也不置 dirty、
+             *   也不动 dbg_tick。 */
+            {
+                uint8_t  c = rx_buf[3];
+                uint16_t a = (uint16_t)rx_buf[5] | ((uint16_t)rx_buf[6] << 8);
+
+                /* ★★ 2026-11-29：只读命令一律不接管。
+                 *   问活着没（DBG_HB）、续超时（DBG_PING）、读标定表（DBG_CAL+23）
+                 *   这三种一个舵机都不动，但以前照样置 dbg_dirty -> 主循环钉在
+                 *   Debug_Loop 里整整 DBG_IDLE_MS(10 分钟) 出不来：步态停死、
+                 *   gait_cycles 不涨、cyc 一个字不发、串口只剩 [HB]。
+                 *   bridge 每秒发 DBG_HB，网页每次连上 WS 还自动发一条
+                 *   DBG_CAL+sub23 拉标定 —— 两件事加起来就是"板子像死了"。 */
+                if ((c == DBG_HB) || (c == DBG_PING) || ((c == DBG_CAL) && (a == 23u)))
+                {
+                    if (c == DBG_PING) { dbg_tick = HAL_GetTick(); }   /* 只续超时 */
+                }
+                else
+                {
+                    g_servo_abort = 1u;    /* 打断正在进行的那一帧插值 */
+                    dbg_dirty = 1u;
+                    dbg_tick  = HAL_GetTick();
+                }
+            }
         }
     }
 
@@ -910,7 +941,15 @@ static void Debug_Loop(void)
 
             for (k = 0u; k < SERVO_NUM; k++)
             {
-                n = snprintf(b, sizeof(b), "    s%u=%.1f\r\n", (unsigned)k, (double)Stand_Deg(k));
+                /* ★ 2026-11-29：原来是 snprintf("%.1f")，全固件最后一处浮点格式串。
+                 *   MicroLIB 的浮点 snprintf 会把 _printf_fp_dec 拉进链接，链接器
+                 *   吐出来的时候，主循环那条 cyc 状态行会静默一个字都不发 ——
+                 *   板子在跑、串口只剩 [HB]，跟「主板坏了」长得一模一样。
+                 *   改整数放大 10 倍，以后不用再猜。 */
+                int v10 = (int)(Stand_Deg(k) * 10.0f + 0.5f);
+                if (v10 < 0) { v10 = 0; }
+                n = snprintf(b, sizeof(b), "    s%u=%d.%d\r\n",
+                             (unsigned)k, v10 / 10, v10 % 10);
                 if (n > 0) { HAL_UART_Transmit(&huart2, (uint8_t *)b, (uint16_t)n, 200); }
             }
             break;

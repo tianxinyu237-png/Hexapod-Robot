@@ -46,7 +46,13 @@
  *   升降：±2.5cm。再大 IK 会把小腿顶到行程尽头，GaitSend 会整条腿跳过不写，
  *         表现出来就是「抬到底突然有几条腿不动」。 */
 #define GAIT_LAT_MAX     20.0f
-#define GAIT_Z_RANGE     2.5f
+/* ★ 2026-11-29：2.5 -> 5.0，让「蹲下」能一次到底。
+ *   可达性扫过（PC 侧复刻 Leg_IK）：
+ *     -5cm 时六腿 rr = 17.5（上限 L2+L3 = 18.6），膝角比站姿多 52°，留得住余量；
+ *     -6cm 时 rr = 18.4 已经贴着上限；-7cm 六条腿全部越界，IK 返回 135/135/180，
+ *     GaitSend 跳过越界关节 → 那条腿定住不动 → 会摔。所以 5.0 是能用的最大档。
+ *   pad_bh 来自手柄包的 rx_buf[11..12]，网页直接发 h 字段即可，不用加新命令。 */
+#define GAIT_Z_RANGE     5.0f
 #define GAIT_Z_LIFT      (-1.5f)  //摆动相抬腿高度：相对站高抬 65mm（-8.0 → -1.5）
 #define YAW_TURN_SIGN    (1.0f)  //在pid里面要用到的方向常量
 #define HOLD_ENTER_DEG   1.5f      /* 进这个范围就停步 */
