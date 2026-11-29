@@ -1,0 +1,46 @@
+# ---- Keil / MDK 编译产物 ----
+MDK-ARM/hexapod_robot/*.o
+MDK-ARM/hexapod_robot/*.d
+MDK-ARM/hexapod_robot/*.crf
+MDK-ARM/hexapod_robot/*.axf
+MDK-ARM/hexapod_robot/*.hex
+MDK-ARM/hexapod_robot/*.lst
+MDK-ARM/hexapod_robot/*.map
+MDK-ARM/hexapod_robot/*.dep
+MDK-ARM/hexapod_robot/*.htm
+MDK-ARM/hexapod_robot/*.lnp
+MDK-ARM/hexapod_robot/*.sct
+MDK-ARM/hexapod_robot/*.__i
+MDK-ARM/hexapod_robot/*._ia
+MDK-ARM/hexapod_robot/*.iex
+MDK-ARM/hexapod_robot/*.build_log.htm
+MDK-ARM/hexapod_robot/Objects/
+MDK-ARM/hexapod_robot/Listings/
+MDK-ARM/*.uvguix.*
+MDK-ARM/*.uvoptx
+MDK-ARM/JLinkLog.txt
+MDK-ARM/RTE/
+!MDK-ARM/hexapod_robot.uvprojx
+
+# ---- 手工备份 / 临时改动 ----
+*.bak
+*.bak_*
+*.bak-*
+*.mine_*
+*.orig
+*.rej
+*.log
+
+# ---- 调试台 / 上位机 ----
+bridge/serial.log
+*.pyc
+__pycache__/
+node_modules/
+.next/
+
+# ---- 系统 / 编辑器 ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
