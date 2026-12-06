@@ -12,6 +12,7 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 
 // 添加 TAG 定义
 static const char *TAG = "CAMERA_UDP";
@@ -126,12 +127,29 @@ esp_err_t camera_capture(){
 // 这是"喘口气就能好"的软错误，退避重试即可；其它 errno 才是真出问题。
 static int udp_send_packet(int sock, const struct sockaddr_in *dst, const uint8_t *data, size_t len)
 {
+    static int64_t  last_warn_us = 0;
+    static uint32_t suppressed   = 0;
+
     for (int retry = 0; retry < 40; retry++) {
         int sent = sendto(sock, data, len, 0, (const struct sockaddr *)dst, sizeof(*dst));
         if (sent >= 0) return 0;
         if (errno == ENOMEM) {
             vTaskDelay(pdMS_TO_TICKS(2));   // 让 WiFi 把 TX 队列吐出去再重试
             continue;
+        }
+        // EHOSTUNREACH / ENETUNREACH / ENETDOWN：WiFi 断了，主机不可达。
+        // 这不是 bug，是断网期间的正常现象 —— 静默丢这一帧，日志限流到 5 秒一条。
+        // 不限流的话 15fps × 多包会把串口彻底淹掉，看不到真正有用的信息。
+        if (errno == EHOSTUNREACH || errno == ENETUNREACH || errno == ENETDOWN) {
+            int64_t now = esp_timer_get_time();
+            if (now - last_warn_us > 5000000) {
+                ESP_LOGW(TAG, "网络不可达（WiFi 断了？）期间已丢 %u 包，恢复后自动继续", (unsigned)suppressed);
+                last_warn_us = now;
+                suppressed   = 0;
+            } else {
+                suppressed++;
+            }
+            return -1;
         }
         ESP_LOGE(TAG, "sendto failed: errno %d", errno);
         return -1;
