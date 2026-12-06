@@ -65,6 +65,11 @@ void DebugCal_Handle(uint8_t id, uint16_t angle)
             }
             n = snprintf(b, sizeof(b), ">>> [CAL] bad=%u\r\n", (unsigned)g_cal_bad_n);
             HAL_UART_Transmit(&huart2, (uint8_t *)b, (uint16_t)n, 300);
+            /* ★★ 读表是只读操作，一根舵机都没动。吐完就立即交还控制权，
+             *   否则会钉在 Debug_Loop 里整整 DBG_IDLE_MS(10 分钟)：
+             *   步态停死、cyc 不打、下一条指令也进不来。 */
+            dbg_mode  = 0u;
+            dbg_dirty = 0u;
             return;
         }
         if (sub == 10u)
@@ -82,11 +87,12 @@ void DebugCal_Handle(uint8_t id, uint16_t angle)
             return;
         }
 
-        /* ★ 直接跳到指定 tick：子命令只占 1~25，而 tick 从 60 起，号段不重叠。
-         *   所以 dbg_angle >= 60 一律当成"跳到这个 tick"。
+        /* ★ 直接跳到指定 tick：子命令只占 1~25，而 tick 从 SERVO_CAL_TICK_MIN 起，
+         *   号段不重叠。所以 dbg_angle >= SERVO_CAL_TICK_MIN 一律当成"跳到这个 tick"。
          *   用途：行程跨度大时一次到位，不用敲几十次 +5。
-         *   上限卡 700（3.42ms）：再高就超出舵机常规脉宽，会顶死机械限位。 */
-        if ((dbg_angle >= 60u) && (dbg_angle <= 700u))
+         *   ★ 2026-11-30：上限从硬编码 700 改成 SERVO_CAL_TICK_MAX（现为 512 = 2.50ms），
+         *   否则调试台能绕过安全钳位，把舵机顶到机械限位堵转。 */
+        if ((dbg_angle >= SERVO_CAL_TICK_MIN) && (dbg_angle <= SERVO_CAL_TICK_MAX))
         {
             Servo_SetTickNow(cid, (uint16_t)dbg_angle);
             n = snprintf(b, sizeof(b), ">>> [CAL] id%u JUMP tick=%u\r\n",

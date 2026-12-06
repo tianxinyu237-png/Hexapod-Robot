@@ -65,7 +65,8 @@
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
 
-UART_HandleTypeDef huart2;
+UART_HandleTypeDef huart2;   /* 有线：CH340 → 手柄包 */
+UART_HandleTypeDef huart1;   /* 无线：ESP32 → 手柄包 */
 
 /* USER CODE BEGIN PV */
 /* 步态工作区：必须 18 个元素（gait_init 只用前 9 个，leg_gait 要用满 18 个） */
@@ -84,6 +85,7 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_USART2_UART_Init(void);
+static void MX_USART1_UART_Init(void);   /* ← 新增 */
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -160,6 +162,12 @@ int main(void)
   MX_GPIO_Init();
   MX_I2C1_Init();
   MX_USART2_UART_Init();
+	MX_USART1_UART_Init();   /* ← 新增：无线链路 */
+
+  /* ★ 两路 UART 都初始化完，再统一挂接收中断。
+   *   提前挂的话 huart1.Instance 还是 NULL，HAL 会静默失败。 */
+  Pad_Start();
+
   /* USER CODE BEGIN 2 */
   {
     /* 上电自检消息：证明 USART2 + CH340 通路活着 */
@@ -211,10 +219,12 @@ int main(void)
 	SelfTest_Sweep();     /* 第 5 关扫角自检：PCA_SELFTEST=0 时是空函数，什么都不做 */
 
 	App_GaitInit();      /* 步态初始化：舵机/腿几何/PID/归中位，约 1.2 秒 */
-  /* USER CODE END 2 */
+	
+	/* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+	
   while (1)
   {
     /* USER CODE END WHILE */
@@ -333,13 +343,51 @@ static void MX_USART2_UART_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN USART2_Init 2 */
-  /* 手柄链路：接 USART2 接收中断，挂 1 字节非阻塞接收 */
+  /* 手柄链路：接 USART2 接收中断。
+   * ★ Pad_Start() 不在这里调了 —— 它要同时挂 huart1，
+   *   而 huart1 在 MX_USART1_UART_Init() 里才初始化。
+   *   调用点统一挪到 main() 里两个 UART 都初始化完之后。 */
   HAL_NVIC_SetPriority(USART2_IRQn, 5, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
-  Pad_Start();      /* 原来这里直接挂中断，rx_byte 现在归 app_pad.c 私有 */
   /* USER CODE END USART2_Init 2 */
 
 }
+
+/* ============================================================================
+ * USART1：无线手柄链路（ESP32-S3 桥接）
+ *
+ * 参数和 USART2 完全一致，原因：
+ *   - ESP32 侧 UART 也配 115200 8N1，两边必须对齐
+ *   - 包格式是同一套 16 字节手柄包，不需要不同速率
+ *
+ * ★ PA9 = TX（发往 ESP32 GPIO42）
+ *   PA10 = RX（收自 ESP32 GPIO41）
+ *   交叉接线！TX 接 RX，RX 接 TX，别直连。
+ * ==========================================================================*/
+static void MX_USART1_UART_Init(void)
+{
+  huart1.Instance = USART1;
+  huart1.Init.BaudRate = 115200;
+  huart1.Init.WordLength = UART_WORDLENGTH_8B;
+  huart1.Init.StopBits = UART_STOPBITS_1;
+  huart1.Init.Parity = UART_PARITY_NONE;
+  huart1.Init.Mode = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+  /* 中断优先级 5：和 USART2 同级。
+   * 同级不会互相抢占，但都能打断主循环 —— 手柄包要的就是这个响应速度。 */
+  HAL_NVIC_SetPriority(USART1_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(USART1_IRQn);
+  /* 注意：这里不挂 HAL_UART_Receive_IT。
+   * 统一在 Pad_Start() 里挂，两路一起挂，避免初始化和接收逻辑分家。 */
+  /* USER CODE END USART1_Init 2 */
+}
+
 
 /**
   * @brief GPIO Initialization Function

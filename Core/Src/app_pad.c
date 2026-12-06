@@ -17,16 +17,28 @@
 #include "app_debug.h"
 #include "app_pad.h"
 
-/* hi2c1 / huart2 定义在 main.c，main.h 里没有 extern，这里自己声明 */
-extern UART_HandleTypeDef huart2;
+/* hi2c1 / huart1 / huart2 定义在 main.c，main.h 里没有 extern，这里自己声明 */
+extern UART_HandleTypeDef huart2;   /* 有线：CH340 */
+extern UART_HandleTypeDef huart1;   /* 无线：ESP32 */
 
 /* ---- 手柄链路（串口 16 字节包）---- */
 #define PAD_PKT_SIZE   16u
 
 
-static uint8_t  rx_byte;                    /* HAL_UART_Receive_IT 落地的字节 */
-static uint8_t  rx_buf[PAD_PKT_SIZE];
-static uint8_t  rx_len;
+/* ---- 每路一份接收上下文 ----
+ * ★ 必须分开：两路同时接收时，共享 rx_buf/rx_len 会互相「续包」，
+ *   导致校验必失败、两路一起丢。详见知识库 §7 坑表第一条。 */
+typedef struct
+{
+    uint8_t buf[PAD_PKT_SIZE];   /* 组包缓冲 */
+    uint8_t len;                 /* 已收字节数 */
+    uint8_t target;              /* 本包应凑满的长度（16 或 8） */
+} PadRxCtx;
+
+static uint8_t  rx_byte;                     /* USART2 落地的字节 */
+static uint8_t  rx_byte1;                    /* USART1 落地的字节 */
+static PadRxCtx ctx_wire;                    /* 有线：CH340 */
+static PadRxCtx ctx_wifi;                    /* 无线：ESP32 */
 
 volatile float pad_nx, pad_nw;    /* 归一化 -1..1：前后 / 转向 */
 volatile float pad_ny, pad_bh;    /* ★ 2026-11-28：横移 / 机身升降 */
@@ -45,70 +57,68 @@ volatile uint8_t pad_stand;         /* 1 = 手柄按了站立撑起（X） */
 volatile uint32_t pad_tick;          /* 最后一次收到好包的时刻 */
 volatile uint8_t  pad_link;                 /* 1 = 链路正常（非 static：app_debug.c 也要读） */
 
-/* rx_target 与 UART 错误计数：只在 pad 内部用，但 main 打印 [HB] 时要读 */
-static uint8_t           rx_target;         /* 本包应凑满的长度（16 或 8） */
-volatile uint32_t        g_uart_err = 0u;   /* UART 出错次数 */
+volatile uint32_t        g_uart_err = 0u;   /* UART 出错次数（两路合计，main 打印 [HB] 时读） */
 
-static void Pad_FeedByte(uint8_t b)
+static void Pad_FeedByte(PadRxCtx *c, uint8_t b)
 {
     uint8_t i, chk;
     int16_t v;
 
     /* 第 0 字节：必须是 'H' */
-    if (rx_len == 0u)
+    if (c->len == 0u)
     {
-        if (b == (uint8_t)'H') { rx_buf[rx_len++] = b; }
+        if (b == (uint8_t)'H') { c->buf[c->len++] = b; }
         return;
     }
 
     /* 第 1 字节：必须是 'X'；如果是 'H' 就当成新帧头再来 */
-    if (rx_len == 1u)
+    if (c->len == 1u)
     {
-        if (b == (uint8_t)'X')      { rx_buf[rx_len++] = b; }
-        else if (b != (uint8_t)'H') { rx_len = 0u; }
+        if (b == (uint8_t)'X')      { c->buf[c->len++] = b; }
+        else if (b != (uint8_t)'H') { c->len = 0u; }
         return;
     }
 
-    rx_buf[rx_len++] = b;
+    c->buf[c->len++] = b;
 
     /* ★ 第 3 字节（version）到了才知道这包多长：
      *   0x01 = 手柄包 16 字节
      *   0x02 = 调试包  8 字节
      * 两种包共用一个状态机，按 'H''X' 对齐的机制完全没变。 */
-    if (rx_len == 3u)
+    if (c->len == 3u)
     {
-        if      (rx_buf[2] == 0x01u) { rx_target = PAD_PKT_SIZE; }
-        else if (rx_buf[2] == 0x02u) { rx_target = DBG_PKT_SIZE; }
-        else                         { rx_len = 0u; return; }   /* 不认识的版本，丢 */
+        if      (c->buf[2] == 0x01u) { c->target = PAD_PKT_SIZE; }
+        else if (c->buf[2] == 0x02u) { c->target = DBG_PKT_SIZE; }
+        else                         { c->len = 0u; return; }   /* 不认识的版本，丢 */
     }
-    if (rx_len < rx_target) { return; }
+    if (c->len < c->target) { return; }
 
     /* 凑满，校验 */
     chk = 0u;
-    for (i = 0u; i < (uint8_t)(rx_target - 1u); i++) { chk ^= rx_buf[i]; }
+    for (i = 0u; i < (uint8_t)(c->target - 1u); i++) { chk ^= c->buf[i]; }
 
-    if (chk == rx_buf[rx_target - 1u])
+    if (chk == c->buf[c->target - 1u])
     {
-        if (rx_buf[2] == 0x01u)
+        if (c->buf[2] == 0x01u)
         {
             /* ---------- 手柄包 ---------- */
-            v = (int16_t)((uint16_t)rx_buf[5] | ((uint16_t)rx_buf[6] << 8));
+            v = (int16_t)((uint16_t)c->buf[5] | ((uint16_t)c->buf[6] << 8));
             pad_nx = PAD_DZ((float)v / 32767.0f);      /* 带死区 */
 
-            v = (int16_t)((uint16_t)rx_buf[9] | ((uint16_t)rx_buf[10] << 8));
+            v = (int16_t)((uint16_t)c->buf[9] | ((uint16_t)c->buf[10] << 8));
             pad_nw = PAD_DZ((float)v / 32767.0f);      /* 带死区 */
 
             /* ★ 2026-11-28：这两个字段以前收进来直接扔了（协议注释写着
              *   「本固件未用」），现在接上：vy 走横移，body 走机身升降。 */
-            v = (int16_t)((uint16_t)rx_buf[7] | ((uint16_t)rx_buf[8] << 8));
+            v = (int16_t)((uint16_t)c->buf[7] | ((uint16_t)c->buf[8] << 8));
             pad_ny = PAD_DZ((float)v / 32767.0f);      /* 横移，带死区 */
 
-            v = (int16_t)((uint16_t)rx_buf[11] | ((uint16_t)rx_buf[12] << 8));
+            v = (int16_t)((uint16_t)c->buf[11] | ((uint16_t)c->buf[12] << 8));
             pad_bh = PAD_DZ((float)v / 32767.0f);      /* 机身升降，带死区 */
 
-            pad_spd   = (float)rx_buf[13] / 255.0f;
-            pad_stop  = ((rx_buf[4] & 0x01u) != 0u) ? 1u : 0u;   /* bit0 A  急停 */
-            pad_stand = ((rx_buf[4] & 0x08u) != 0u) ? 1u : 0u;   /* bit3 X  站立撑起 */
+            pad_spd   = (float)c->buf[13] / 255.0f;
+            pad_stop  = ((c->buf[4] & 0x01u) != 0u) ? 1u : 0u;   /* bit0 A  急停 */
+            pad_stand = ((c->buf[4] & 0x08u) != 0u) ? 1u : 0u;   /* bit3 X  站立撑起 */
 
             pad_tick = HAL_GetTick();
             pad_link = 1u;
@@ -117,7 +127,7 @@ static void Pad_FeedByte(uint8_t b)
              *   bridge 不管有没有人操作都按 50Hz 发居中包（相当于心跳），
              *   那不算指令 —— 否则一开 bridge 机器人就自己撑起来，
              *   违背"上电保持原状、等指令再动"。 */
-            if ((pad_nx != 0.0f) || (pad_nw != 0.0f) || (pad_ny != 0.0f) || (rx_buf[4] != 0u))
+            if ((pad_nx != 0.0f) || (pad_nw != 0.0f) || (pad_ny != 0.0f) || (c->buf[4] != 0u))
             {
                 Servo_Arm();
             }
@@ -129,16 +139,16 @@ static void Pad_FeedByte(uint8_t b)
              * 只在 ISR 里记标志，真正的舵机操作放到主循环做
              * （Servo_SyncDeg 是阻塞的，不能在中断里跑）。 */
             /* ★ 急停包：中断里只置标志，插值循环自己会退出来 */
-            if (rx_buf[3] == DBG_STOP)
+            if (c->buf[3] == DBG_STOP)
             {
                 g_servo_abort = 1u;
                 dbg_hold      = 1u;
                 dbg_hold_tick = HAL_GetTick();      /* 记时刻 -> 开静默窗 */
             }
-            else if ((rx_buf[3] == DBG_ALL_90) ||
-                     (rx_buf[3] == DBG_SET_ONE) ||
-                     (rx_buf[3] == DBG_CAL) ||
-                     (rx_buf[3] == DBG_EXIT))
+            else if ((c->buf[3] == DBG_ALL_90) ||
+                     (c->buf[3] == DBG_SET_ONE) ||
+                     (c->buf[3] == DBG_CAL) ||
+                     (c->buf[3] == DBG_EXIT))
             {
                 /* ★ 只有"真的动舵机"的命令才解除急停。
                  *   原来是 else 一把清 —— 前端每 5 秒发的 DBG_PING、
@@ -151,10 +161,10 @@ static void Pad_FeedByte(uint8_t b)
             /* ★ 健康心跳（0x08）单独处理：到这里就返回，绝不碰
              *   dbg_dirty / dbg_tick / g_servo_abort ——
              *   它是「问一句你还在不在」，不是控制命令，不能让它接管机器人。 */
-            if (rx_buf[3] == DBG_HB)
+            if (c->buf[3] == DBG_HB)
             {
                 hb_req = 1u;
-                rx_len = 0u;
+                c->len = 0u;
                 return;
             }
 
@@ -164,11 +174,11 @@ static void Pad_FeedByte(uint8_t b)
                 if (nw == g_q_rd) { g_dbg_over++; }
                 else
                 {
-                    g_q[g_q_wr].cmd   = rx_buf[3];
-                    g_q[g_q_wr].servo = rx_buf[4];
+                    g_q[g_q_wr].cmd   = c->buf[3];
+                    g_q[g_q_wr].servo = c->buf[4];
                     /* ★ 角度升到 16 位：低字节 在 byte5，高字节 在 byte6（原“保留”位）。
                      *   旧版 bridge 把 byte6 写 0，所以向下兼容。 */
-                    g_q[g_q_wr].angle = (uint16_t)rx_buf[5] | ((uint16_t)rx_buf[6] << 8);
+                    g_q[g_q_wr].angle = (uint16_t)c->buf[5] | ((uint16_t)c->buf[6] << 8);
                     g_q_wr = nw;
                 }
             }
@@ -194,8 +204,11 @@ static void Pad_FeedByte(uint8_t b)
              *   这里只是把漏掉的排除补上：心跳既不打插值、也不置 dirty、
              *   也不动 dbg_tick。 */
             {
-                uint8_t  c = rx_buf[3];
-                uint16_t a = (uint16_t)rx_buf[5] | ((uint16_t)rx_buf[6] << 8);
+                /* ★ 局部变量改名 c → cmd：函数参数就叫 c（PadRxCtx*），
+                 *   原来这里叫 c 会跟指针同名，编译直接报
+                 *   "member reference type 'uint8_t' is not a pointer"。 */
+                uint8_t  cmd = c->buf[3];
+                uint16_t ang = (uint16_t)c->buf[5] | ((uint16_t)c->buf[6] << 8);
 
                 /* ★★ 2026-11-29：只读命令一律不接管。
                  *   问活着没（DBG_HB）、续超时（DBG_PING）、读标定表（DBG_CAL+23）
@@ -204,9 +217,9 @@ static void Pad_FeedByte(uint8_t b)
                  *   gait_cycles 不涨、cyc 一个字不发、串口只剩 [HB]。
                  *   bridge 每秒发 DBG_HB，网页每次连上 WS 还自动发一条
                  *   DBG_CAL+sub23 拉标定 —— 两件事加起来就是"板子像死了"。 */
-                if ((c == DBG_HB) || (c == DBG_PING) || ((c == DBG_CAL) && (a == 23u)))
+                if ((cmd == DBG_HB) || (cmd == DBG_PING) || ((cmd == DBG_CAL) && (ang == 23u)))
                 {
-                    if (c == DBG_PING) { dbg_tick = HAL_GetTick(); }   /* 只续超时 */
+                    if (cmd == DBG_PING) { dbg_tick = HAL_GetTick(); }   /* 只续超时 */
                 }
                 else
                 {
@@ -218,7 +231,7 @@ static void Pad_FeedByte(uint8_t b)
         }
     }
 
-    rx_len = 0u;    /* 不管校验过没过都重新对齐 */
+    c->len = 0u;    /* 不管校验过没过都重新对齐 */
 }
 
 /* ============================================================================
@@ -227,8 +240,12 @@ static void Pad_FeedByte(uint8_t b)
  * ==========================================================================*/
 void Pad_Start(void)
 {
-    rx_len = 0u;
-    (void)HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+    /* 上下文清零再挂：万一以后加了「掉线重连」的重新调用，不清零会带着半截包继续 */
+    ctx_wire.len = 0u;
+    ctx_wifi.len = 0u;
+
+    (void)HAL_UART_Receive_IT(&huart2, &rx_byte, 1);    /* 有线 */
+    (void)HAL_UART_Receive_IT(&huart1, &rx_byte1, 1);   /* 无线 */
 }
 
 /* ---- HAL 弱函数覆盖 ---- */
@@ -236,8 +253,13 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance == USART2)
     {
-        Pad_FeedByte(rx_byte);
+        Pad_FeedByte(&ctx_wire, rx_byte);
         HAL_UART_Receive_IT(&huart2, &rx_byte, 1);   /* 立刻重新挂上 */
+    }
+    else if (huart->Instance == USART1)
+    {
+        Pad_FeedByte(&ctx_wifi, rx_byte1);
+        HAL_UART_Receive_IT(&huart1, &rx_byte1, 1);  /* 立刻重新挂上 */
     }
 }
 
@@ -261,7 +283,18 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
         huart->ErrorCode = HAL_UART_ERROR_NONE;
         huart->RxState   = HAL_UART_STATE_READY;
 
-        rx_len = 0u;    /* 丢掉半截帧，别让解析状态机卡在错位的字节上 */
+        ctx_wire.len = 0u;  /* 丢掉半截帧，别让解析状态机卡在错位的字节上 */
         (void)HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+    }
+    else if (huart->Instance == USART1)
+    {
+        g_uart_err++;
+
+        __HAL_UART_CLEAR_OREFLAG(huart);
+        huart->ErrorCode = HAL_UART_ERROR_NONE;
+        huart->RxState   = HAL_UART_STATE_READY;
+
+        ctx_wifi.len = 0u;
+        (void)HAL_UART_Receive_IT(&huart1, &rx_byte1, 1);
     }
 }

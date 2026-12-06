@@ -48,3 +48,18 @@ desktop.ini
 # Keil 自动备份
 *.bak[0-9]*
 *.uvprojx.bak*
+
+# ---- 本地备份目录 ----
+_bak/
+
+# ---- Keil / 编译输出日志（不是源码）----
+MDK-ARM/*.txt
+MDK-ARM/*.err
+espproject/tools/*.err
+
+# ---- ESP-IDF 构建产物 ----
+espproject/build/
+espproject/managed_components/
+
+# ---- ESP-IDF 配置备份 ----
+espproject/sdkconfig.bak*
