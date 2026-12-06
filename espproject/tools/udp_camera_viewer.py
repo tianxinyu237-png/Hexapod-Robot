@@ -151,6 +151,10 @@ class UDPReceiver(threading.Thread):
         super().__init__(daemon=True)
         self.assembler = assembler
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # 注意：这里不要设 SO_REUSEADDR。Windows 上它的语义和 Linux 不同，
+        # 在某些状态下反而会抛 WinError 10013（权限不允许）。
+        # UDP 没有 TIME_WAIT，进程真退出后端口立刻可用；
+        # 之前撞的 10048 是确实还有旧接收端在跑，不是端口没释放。
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
         self.sock.bind((UDP_IP, UDP_PORT))
         self.running = True
@@ -267,6 +271,26 @@ class MJPEGHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def _find_free_http_port(start=HTTP_PORT, tries=20):
+    """M3 端口自愈：8080 被占就往后顺延。
+
+    原来写死 8080，撞上别的程序（另一个调试台、别的 MJPEG 服务）
+    就是一句 OSError: [WinError 10048]，人看到根本想不到是端口冲突。
+    """
+    for p in range(start, start + tries):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("0.0.0.0", p))
+            return p
+        except OSError:
+            continue
+        finally:
+            s.close()
+    raise RuntimeError(
+        f"HTTP 端口 {start}~{start + tries - 1} 全被占用，检查有没有残留的接收端进程"
+    )
+
+
 def main():
     assembler = FrameReassembler()
     MJPEGHandler.assembler = assembler
@@ -274,8 +298,11 @@ def main():
     udp = UDPReceiver(assembler)
     udp.start()
 
-    server = ThreadingHTTPServer(("0.0.0.0", HTTP_PORT), MJPEGHandler)
-    print(f"[HTTP] 浏览器打开 http://127.0.0.1:{HTTP_PORT}")
+    http_port = _find_free_http_port()
+    if http_port != HTTP_PORT:
+        print(f"[HTTP] 端口 {HTTP_PORT} 被占用，改用 {http_port}")
+    server = ThreadingHTTPServer(("0.0.0.0", http_port), MJPEGHandler)
+    print(f"[HTTP] 浏览器打开 http://127.0.0.1:{http_port}")
     print("[提示] 按 Ctrl+C 退出\n")
     try:
         server.serve_forever()
