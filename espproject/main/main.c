@@ -11,6 +11,7 @@
 #include "netcfg.h"
 #include "netcfg_cred.h"
 #include "netcfg_prov.h"
+#include "netdiscover.h"
 
 /* 拿到 IP 后最多等多久。配网模式下根本不走这段 */
 #define CONNECT_TIMEOUT_MS   20000
@@ -91,6 +92,10 @@ void app_main(void)
     //      UDP 一个包都收不到。控制链路要 50Hz 稳定收发，必须 PS_NONE。
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_LOGI("MAIN", "WiFi power save disabled (PS_NONE)");
+
+    // 4.5 设备发现应答器：UDP 8899，上位机广播 "HEXAPOD?" 就回自己的 IP
+    //     DHCP 每次上电给的 IP 不一样（实测 .153 → .72 → .152），上位机没法写死
+    NetDiscover_Start();
 
     ESP_LOGI("MAIN", "Initializing UART bridge...");
     if (uart_bridge_init() != ESP_OK)
