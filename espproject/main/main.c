@@ -3,11 +3,17 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
-#include "WIFISTA.h"
 #include "CAMERA.h" 
 #include "uart_bridge.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
+
+#include "netcfg.h"
+#include "netcfg_cred.h"
+#include "netcfg_prov.h"
+
+/* 拿到 IP 后最多等多久。配网模式下根本不走这段 */
+#define CONNECT_TIMEOUT_MS   20000
 
 void app_main(void)
 {
@@ -18,18 +24,65 @@ void app_main(void)
         ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
-    wifista_init();
 
-    //oled_init();
-    // 清屏
-    // oled_clear();
+    /* ---------- 2. 读凭据（NVS 里的多 WiFi 列表） ---------- */
+    NetCfgCred_Load();
+    ESP_ERROR_CHECK(NetCfg_Init());
+    ESP_LOGI("MAIN", "已保存 %d 个网络", NetCfgCred_Count());
 
-    //led_init();
-    //exti_init();
+    /* ---------- 3. 扫描 → 挑信号最强的已保存网络 → 连 ---------- */
+    bool wifi_ok = false;
 
-    ESP_LOGI("MAIN", "Waiting for WiFi connection...");
-    vTaskDelay(pdMS_TO_TICKS(3000)); // 简单粗暴等3秒，实际请用事件组同步
-    //oled_print(0, 0, "WIFI connectting...");
+    if (NetCfgCred_Count() > 0)
+    {
+        ESP_LOGI("MAIN", "尝试连接已保存的网络…");
+        if (NetCfg_ConnectBest() == ESP_OK)
+        {
+            if (NetCfg_WaitIp(CONNECT_TIMEOUT_MS) == ESP_OK)
+            {
+                wifi_ok = true;
+            }
+            else
+            {
+                ESP_LOGW("MAIN", "等了 %d ms 没拿到 IP", CONNECT_TIMEOUT_MS);
+            }
+        }
+    }
+    else
+    {
+        ESP_LOGW("MAIN", "NVS 里没有任何 WiFi 凭据");
+    }
+
+    /* ---------- 4. 连不上 → 起 SoftAP 配网，然后停在这里 ---------- */
+    if (!wifi_ok)
+    {
+        ESP_LOGW("MAIN", "进入配网模式 —— 连下面的热点，浏览器打开配网页");
+        if (NetCfgProv_Start() != ESP_OK)
+        {
+            ESP_LOGE("MAIN", "配网服务启动失败，10 秒后重启重试");
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            esp_restart();
+        }
+
+        /* 配网成功时 handler_save() 会 esp_restart()；
+           重启后凭据已在 NVS 里，走上面第 3 步就能连上。
+           每 10 秒打一次状态，方便从串口看是不是卡住了。 */
+        while (1)
+        {
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            ESP_LOGI("MAIN", "[配网中] 热点=%s 地址=http://%s 已保存=%d",
+                     NetCfg_GetApSsid(), NetCfg_GetApIp(), NetCfgCred_Count());
+        }
+    }
+
+    /* ---------- 5. 连上了 → 正常跑业务 ---------- */
+    {
+        char ip[16] = {0};
+        char ssid[33] = {0};
+        NetCfg_GetIp(ip, sizeof(ip));
+        NetCfg_GetSsid(ssid, sizeof(ssid));
+        ESP_LOGI("MAIN", "WiFi 已连接: %s  IP=%s", ssid, ip);
+    }
 
     // 4. 无线控制桥：UART1 + UDP 8888
     //    ★ 放在 camera_init 之前 —— 摄像头挂了也不该影响控制链路
@@ -64,6 +117,7 @@ void app_main(void)
 
     while(1)
     {
-        vTaskDelay(2500);
+        /* 原代码少写了 pdMS_TO_TICKS：2500 tick 在 100Hz 下是 25 秒 */
+        vTaskDelay(pdMS_TO_TICKS(2500));
     }
 }
