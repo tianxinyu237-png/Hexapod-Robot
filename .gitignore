@@ -83,3 +83,7 @@ MDK-ARM/hexapod_robot/*
 !MDK-ARM/hexapod_robot/hexapod_robot.sct
 MDK-ARM/RTE/
 managed_components/
+
+# ── 内部文档 / 工具脚本（不外发）──
+商品化改造-施工计划.md
+doc_ppt/
