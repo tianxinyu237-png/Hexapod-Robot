@@ -70,3 +70,16 @@ secrets.*
 
 # ── ST HAL 驱动库：用 CubeMX 从 .ioc 重新生成，不入库 ──
 Drivers/
+
+# ── 本机备份 / 构建日志 / 组件缓存 ──
+*.bak-*
+*.bak2
+*.bak_lat_*
+*.mine_*
+_bak/
+MDK-ARM/*.txt
+MDK-ARM/*.uvoptx
+MDK-ARM/hexapod_robot/*
+!MDK-ARM/hexapod_robot/hexapod_robot.sct
+MDK-ARM/RTE/
+managed_components/
