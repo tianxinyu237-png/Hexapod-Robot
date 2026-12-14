@@ -1,0 +1,86 @@
+{
+ "9V_battery_holder.STL": {
+  "x": 30.6,
+  "y": 50,
+  "z": 52.8,
+  "tris": 1472
+ },
+ "Front_holder.STL": {
+  "x": 25.6,
+  "y": 37.4,
+  "z": 9.8,
+  "tris": 348
+ },
+ "Receiver_holder.STL": {
+  "x": 15.3,
+  "y": 37.4,
+  "z": 42.7,
+  "tris": 492
+ },
+ "back_holding_plate.STL": {
+  "x": 24,
+  "y": 37.4,
+  "z": 6.7,
+  "tris": 328
+ },
+ "back_holding_plate_arduino.STL": {
+  "x": 24,
+  "y": 37.4,
+  "z": 6.7,
+  "tris": 336
+ },
+ "battery_hinge.STL": {
+  "x": 25,
+  "y": 13.5,
+  "z": 7,
+  "tris": 784
+ },
+ "battery_lid.STL": {
+  "x": 84,
+  "y": 25,
+  "z": 55,
+  "tris": 2722
+ },
+ "battery_lock.STL": {
+  "x": 15.8,
+  "y": 8,
+  "z": 36,
+  "tris": 504
+ },
+ "coxa.STL": {
+  "x": 33,
+  "y": 29.2,
+  "z": 33,
+  "tris": 1008
+ },
+ "coxa_mirror.STL": {
+  "x": 33,
+  "y": 29.2,
+  "z": 33,
+  "tris": 1008
+ },
+ "femur.STL": {
+  "x": 70,
+  "y": 4,
+  "z": 15,
+  "tris": 1480
+ },
+ "mainbody_BOTTOM.STL": {
+  "x": 155.8,
+  "y": 8,
+  "z": 128.4,
+  "tris": 9650
+ },
+ "mainbody_TOP.STL": {
+  "x": 155.8,
+  "y": 4,
+  "z": 128.4,
+  "tris": 7568
+ },
+ "tibia.STL": {
+  "x": 22,
+  "y": 5,
+  "z": 89.8,
+  "tris": 488
+ }
+}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>六足机器人 · 网络设置</title>
+<style>
+  :root{
+    --bg:#0d0f14; --card:#171a21; --card2:#1f232c; --line:#2a2f3a;
+    --fg:#e8eaf0; --dim:#8b93a5; --accent:#c084fc; --accent2:#0ea5e9;
+    --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--fg);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    max-width:560px;margin-inline:auto;
+  }
+  h1{font-size:19px;margin:0 0 4px;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  /* ★ 横幅：电脑没连机器人热点时挡在最上面说清楚原因。
+     在 exe 里访问时 /api/* 走代理，连不上会回 502，这里据此判断。 */
+  .banner{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.45);
+          color:#fecaca;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13.5px;line-height:1.6}
+  .banner b{color:#fff}
+  .card h2{font-size:13px;color:var(--dim);font-weight:600;margin:0 0 12px;letter-spacing:.6px;text-transform:uppercase}
+
+  .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .k{color:var(--dim);font-size:13px}
+  .row .v{font-weight:600;font-variant-numeric:tabular-nums}
+  .v.ok{color:var(--ok)} .v.bad{color:var(--bad)} .v.warn{color:var(--warn)}
+
+  button{
+    font:inherit;border:none;border-radius:12px;padding:12px 18px;cursor:pointer;
+    background:var(--card2);color:var(--fg);transition:.15s;font-weight:600;
+  }
+  button:active{transform:scale(.97)}
+  button.primary{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#12061f;width:100%}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500;padding:8px 14px;font-size:13px}
+  button.danger{background:transparent;border:1px solid #4a2020;color:var(--bad);padding:6px 12px;font-size:13px;font-weight:500}
+  button:disabled{opacity:.4;cursor:not-allowed}
+
+  .net{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .net:last-child{border-bottom:none}
+  .net:active{background:var(--card2)}
+  .net .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .net .tag{font-size:11px;color:var(--accent);border:1px solid #4a2f66;border-radius:6px;padding:1px 6px;flex-shrink:0}
+  .bars{display:flex;align-items:flex-end;gap:2px;height:15px;flex-shrink:0}
+  .bars i{width:3px;border-radius:1px;background:var(--line)}
+  .bars i.on{background:var(--accent2)}
+  .rssi{font-size:11px;color:var(--dim);width:34px;text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}
+
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:18px 0}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal.show{display:flex}
+  .modal .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;width:100%;max-width:380px}
+  .modal h3{margin:0 0 16px;font-size:16px;word-break:break-all}
+  .modal input{
+    width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--bg);color:var(--fg);font:inherit;margin-bottom:16px;
+  }
+  .modal input:focus{outline:none;border-color:var(--accent)}
+  .modal .btns{display:flex;gap:10px}
+  .modal .btns button{flex:1}
+
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
+    background:var(--card2);border:1px solid var(--line);color:var(--fg);
+    padding:12px 20px;border-radius:14px;font-size:14px;opacity:0;
+    transition:.25s;pointer-events:none;max-width:90vw;text-align:center;z-index:99;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.ok{border-color:#1f5c42} .toast.bad{border-color:#5c1f1f}
+
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--dim);border-top-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:7px}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<h1>六足机器人 · 网络设置</h1>
+<div class="banner" id="offline" style="display:none">
+  没连上机器人。<b>先打开电脑的 WiFi 列表，连「HEXAPOD-」开头那个热点</b>（机器人开出来的），连好再点下面的「扫描附近 WiFi」。
+</div>
+<div class="sub">让机器人连上你的 WiFi，之后就不需要再配了</div>
+
+<div class="card">
+  <h2>当前状态</h2>
+  <div class="row"><span class="k">配网热点</span><span class="v" id="apSsid">—</span></div>
+  <div class="row"><span class="k">配置地址</span><span class="v" id="apIp">—</span></div>
+  <div class="row"><span class="k">已连网络</span><span class="v" id="curSsid">—</span></div>
+  <div class="row"><span class="k">机器人 IP</span><span class="v" id="curIp">—</span></div>
+</div>
+
+<div class="card">
+  <h2>已保存的网络 <span id="savedCount" style="color:var(--fg)"></span></h2>
+  <div id="savedList"><div class="empty">还没有保存任何网络</div></div>
+  <button class="ghost" id="btnClear" style="margin-top:12px">全部忘记</button>
+</div>
+
+<div class="card">
+  <h2>附近的 WiFi</h2>
+  <div id="scanList"><div class="empty">点下面按钮开始扫描</div></div>
+  <button class="primary" id="btnScan" style="margin-top:14px">扫描附近 WiFi</button>
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="mTitle">—</h3>
+    <input type="password" id="mPwd" placeholder="WiFi 密码（留空表示开放网络）" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="btns">
+      <button class="ghost" id="mCancel">取消</button>
+      <button class="primary" id="mOk" style="width:auto">连接</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pendingSsid = '';
+
+function toast(msg, kind) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.className = 'toast', 3000);
+}
+
+async function api(path, body) {
+  const opt = body
+    ? { method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body }
+    : { method: 'GET', cache: 'no-store' };
+  const r = await fetch(path, opt);
+  /* ★ 502 = 这台电脑访问不到 192.168.4.1，基本只有一个原因：
+     没连机器人的热点。单独标出来，别跟"密码错了"混在一起。 */
+  if (r.status === 502) {
+    const b = $('offline');
+    if (b) b.style.display = '';
+    throw new Error('robot_offline');
+  }
+  const b = $('offline');
+  if (b) b.style.display = 'none';
+  return r.json();
+}
+
+/* 信号强度分成 4 格：>-55 满格，>-67 三格，>-78 两格，其余一格 */
+function bars(rssi) {
+  const n = rssi > -55 ? 4 : rssi > -67 ? 3 : rssi > -78 ? 2 : 1;
+  let h = '<span class="bars">';
+  for (let i = 0; i < 4; i++) {
+    h += `<i class="${i < n ? 'on' : ''}" style="height:${4 + i * 3.6}px"></i>`;
+  }
+  return h + '</span>';
+}
+
+async function refreshStatus() {
+  try {
+    const s = await api('/api/status');
+    $('apSsid').textContent = s.ap_ssid || '—';
+    $('apIp').textContent   = s.ap_ip || '—';
+    $('curSsid').textContent = s.ssid || '（未连接）';
+    $('curSsid').className = 'v ' + (s.connected ? 'ok' : 'bad');
+    $('curIp').textContent = s.ip || '—';
+    $('curIp').className = 'v ' + (s.connected ? 'ok' : '');
+  } catch (e) {
+    $('apSsid').textContent = '连接中断';
+  }
+}
+
+async function refreshCreds() {
+  try {
+    const d = await api('/api/creds');
+    const list = $('savedList');
+    $('savedCount').textContent = d.count ? `(${d.count}/5)` : '';
+    if (!d.count) {
+      list.innerHTML = '<div class="empty">还没有保存任何网络</div>';
+      return;
+    }
+    list.innerHTML = d.creds.map(c => `
+      <div class="net">
+        <span class="name">${c.ssid}</span>
+        <button class="danger" data-del="${c.ssid}">删除</button>
+      </div>`).join('');
+    list.querySelectorAll('[data-del]').forEach(b => {
+      b.onclick = async ev => {
+        ev.stopPropagation();
+        const ssid = b.dataset.del;
+        if (!confirm(`忘记「${ssid}」？`)) return;
+        await api('/api/del', 'ssid=' + encodeURIComponent(ssid));
+        toast('已删除 ' + ssid, 'ok');
+        refreshCreds();
+      };
+    });
+  } catch (e) { /* 忽略 */ }
+}
+
+async function doScan() {
+  const btn = $('btnScan');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>扫描中…（约 2 秒）';
+  try {
+    const d = await api('/api/scan');
+    const list = $('scanList');
+    if (d.error) { toast('扫描失败', 'bad'); list.innerHTML = '<div class="empty">扫描失败</div>'; return; }
+    if (!d.count) { list.innerHTML = '<div class="empty">附近没有发现 WiFi</div>'; return; }
+    // 按信号强度排序
+    const nets = d.nets.slice().sort((a, b) => b.rssi - a.rssi);
+    list.innerHTML = nets.map(n => `
+      <div class="net" data-ssid="${n.ssid}" data-saved="${n.saved}">
+        ${bars(n.rssi)}
+        <span class="name">${n.ssid || '(隐藏网络)'}</span>
+        ${n.saved ? '<span class="tag">已保存</span>' : ''}
+        <span class="rssi">${n.rssi}</span>
+      </div>`).join('');
+    list.querySelectorAll('[data-ssid]').forEach(el => {
+      el.onclick = () => openModal(el.dataset.ssid);
+    });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '重新扫描';
+  }
+}
+
+function openModal(ssid) {
+  pendingSsid = ssid;
+  $('mTitle').textContent = '连接到「' + ssid + '」';
+  $('mPwd').value = '';
+  $('modal').classList.add('show');
+  setTimeout(() => $('mPwd').focus(), 100);
+}
+
+async function doConnect() {
+  const pwd = $('mPwd').value;
+  $('modal').classList.remove('show');
+  toast('正在连接…最多等 15 秒');
+  const btn = $('btnScan');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>连接中…';
+  try {
+    const r = await api('/api/save',
+      'ssid=' + encodeURIComponent(pendingSsid) + '&pwd=' + encodeURIComponent(pwd));
+    if (r.ok) {
+      toast('连接成功！IP ' + r.ip + '，机器人即将重启', 'ok');
+      $('scanList').innerHTML = '<div class="empty">配网完成，设备重启中…</div>';
+      setTimeout(refreshStatus, 8000);
+    } else {
+      const map = {
+        connect_timeout: '连不上：密码错了，或者信号太弱',
+        no_ssid: '没拿到 WiFi 名称',
+        nvs_write: '写入 Flash 失败',
+      };
+      toast(map[r.err] || ('失败：' + r.err), 'bad');
+      btn.disabled = false;
+      btn.textContent = '重新扫描';
+    }
+  } catch (e) {
+    toast('请求中断，看看机器人是否重启了', 'warn');
+    btn.disabled = false;
+    btn.textContent = '重新扫描';
+  }
+}
+
+$('btnScan').onclick   = doScan;
+$('btnClear').onclick  = async () => {
+  if (!confirm('清空所有已保存的网络？下次开机就要重新配网。')) return;
+  await api('/api/clear', 'x=1');
+  toast('已清空', 'ok');
+  refreshCreds();
+};
+$('mCancel').onclick   = () => $('modal').classList.remove('show');
+$('mOk').onclick       = doConnect;
+$('mPwd').onkeydown    = e => { if (e.key === 'Enter') doConnect(); };
+$('modal').onclick     = e => { if (e.target === $('modal')) $('modal').classList.remove('show'); };
+
+refreshStatus();
+refreshCreds();
+setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>

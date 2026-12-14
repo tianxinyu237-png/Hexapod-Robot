@@ -1,0 +1,664 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* KaTeX math rendering */
+
+/* ── Serenity theme — dark-first, purple accent ── */
+
+/* Default: dark mode */
+:root {
+  --color-bg: 27 27 34;
+  --color-bg-soft: 36 36 48;
+  --color-bg-mute: 44 44 54;
+  --color-surface: 255 255 255;
+  --color-surface-alpha: 0.04;
+  --color-text: 255 255 255;
+  --color-text-secondary: 255 255 255;
+  --color-text-secondary-alpha: 0.72;
+  --color-text-muted: 255 255 255;
+  --color-text-muted-alpha: 0.45;
+  --color-accent: 192 132 252;
+  --color-accent-secondary: 167 139 250;
+  --color-border: 255 255 255;
+  --color-border-alpha: 0.08;
+  --color-border-hover: 255 255 255;
+  --color-border-hover-alpha: 0.15;
+  /* hero gradient — 收敛为紫色系（原蓝紫粉为 AI 渐变指纹） */
+  --hero-from: #c084fc;
+  --hero-via: #a78bfa;
+  --hero-to: #7c5cd6;
+  /* ── 表面材质阴影：顶部 1px 内高光 + 主题色柔影 + 极淡底影 ──
+     要点：阴影用主题色（紫），不用黑色 —— 卡片才像「浮在光里」而不是「贴了层灰」 */
+  --shadow-surface:
+    inset 0 1px 0 rgb(255 255 255 / 0.045),
+    0 10px 26px -18px rgb(var(--color-accent) / 0.55),
+    0 2px 8px -4px rgb(0 0 0 / 0.32);
+  --shadow-surface-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.075),
+    0 16px 34px -16px rgb(var(--color-accent) / 0.5),
+    0 4px 14px -6px rgb(0 0 0 / 0.38);
+}
+
+/* Light mode override */
+.light {
+  --color-bg: 245 245 245;
+  --color-bg-soft: 239 239 239;
+  --color-bg-mute: 232 232 232;
+  --color-surface: 0 0 0;
+  --color-surface-alpha: 0.04;
+  --color-text: 26 26 26;
+  --color-text-secondary: 0 0 0;
+  --color-text-secondary-alpha: 0.65;
+  --color-text-muted: 0 0 0;
+  --color-text-muted-alpha: 0.42;
+  --color-accent: 14 165 233;
+  --color-accent-secondary: 56 189 248;
+  --color-border: 0 0 0;
+  --color-border-alpha: 0.08;
+  --color-border-hover: 0 0 0;
+  --color-border-hover-alpha: 0.15;
+  --hero-from: #0ea5e9;
+  --hero-via: #22d3ee;
+  --hero-to: #38bdf8;
+  /* 亮色：主题色（天蓝）柔影 + 极淡灰影，替代纯黑阴影的「脏」感 */
+  --shadow-surface:
+    0 10px 26px -18px rgb(var(--color-accent) / 0.5),
+    0 1px 3px -1px rgb(0 0 0 / 0.07);
+  --shadow-surface-hover:
+    0 16px 34px -16px rgb(var(--color-accent) / 0.55),
+    0 3px 10px -3px rgb(0 0 0 / 0.1);
+}
+
+/* ── Base layer ── */
+@layer base {
+  body {
+    color: rgb(var(--color-text));
+    background-color: rgb(var(--color-bg));
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgb(var(--color-accent) / 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgb(var(--color-accent) / 0.03) 0%, transparent 40%);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html {
+    transition: background-color 0.4s ease, color 0.4s ease;
+  }
+}
+
+/* ── Page gradient (top accent bleed) ── */
+.page-gradient {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 300px;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--color-accent) / 0.08) 0%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+@layer components {
+  /* ── Glass card ── */
+  .glass-card {
+    @apply border rounded-2xl transition-all duration-300;
+    background: rgb(var(--color-bg-soft));
+    border-color: rgb(var(--color-border) / var(--color-border-alpha));
+  }
+  .glass-card:hover {
+    border-color: rgb(var(--color-accent) / 0.4);
+    transform: translateY(-2px);
+    box-shadow:
+      0 8px 30px rgb(192 132 252 / 0.10),
+      0 0 0 1px rgb(var(--color-accent) / 0.1);
+  }
+  .light .glass-card:hover {
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.08),
+      0 0 0 1px rgb(var(--color-accent) / 0.15);
+  }
+
+  /* ── Prose (article body) ── */
+  .prose {
+    color: rgb(var(--color-text-secondary) / var(--color-text-secondary-alpha));
+    line-height: 1.75;
+  }
+  
+/* ── TOC anchor offset (sticky header is h-14 = 56px) ── */
+#article-content h2,
+#article-content h3 {
+  scroll-margin-top: 80px;
+}
+
+/* ── Code block: copy button wrapper + line numbers ── */
+.code-block-wrapper {
+  position: relative;
+}
+.code-block-wrapper pre {
+  margin: 0;
+}
+/* Line numbers via CSS counter */
+#article-content pre code {
+  counter-reset: line;
+}
+#article-content pre code .line {
+  counter-increment: line;
+  display: block;
+}
+#article-content pre code .line::before {
+  content: counter(line);
+  display: inline-block;
+  width: 2.5em;
+  margin-right: 1em;
+  text-align: right;
+  color: rgb(var(--color-text-muted) / 0.35);
+  user-select: none;
+}
+
+.prose h2 {
+    color: rgb(var(--color-text));
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin-top: 3.5rem;
+    margin-bottom: 1.25rem;
+    scroll-margin-top: 5rem;
+  }
+  .prose h3 {
+    color: rgb(var(--color-text));
+    font-size: 1.25rem;
+    font-weight: 500;
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+    scroll-margin-top: 5rem;
+  }
+  .prose p {
+    margin-bottom: 1.5rem;
+    max-width: 65ch;
+  }
+  .prose a {
+    color: rgb(var(--color-accent));
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: rgb(var(--color-accent) / 0.3);
+    transition: all 0.2s;
+  }
+  .prose a:hover {
+    text-decoration-color: rgb(var(--color-accent));
+  }
+  .prose code {
+    background: rgb(var(--color-bg-mute));
+    color: rgb(var(--color-accent));
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-family: var(--font-geist-mono), monospace;
+  }
+  .prose pre {
+    background: rgb(var(--color-bg-soft));
+    border: 1px solid rgb(var(--color-border) / var(--color-border-alpha));
+    border-radius: 1rem;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    overflow-x: auto;
+  }
+  .prose pre code {
+    background: transparent;
+    color: rgb(var(--color-text));
+    padding: 0;
+    font-size: 0.875rem;
+    line-height: 1.625;
+  }
+  .prose ul,
+  .prose ol {
+    margin-bottom: 1.5rem;
+    padding-left: 1.5rem;
+  }
+  .prose li {
+    margin-bottom: 0.5rem;
+  }
+  .prose li::marker {
+    color: rgb(var(--color-text-muted) / var(--color-text-muted-alpha));
+  }
+  .prose blockquote {
+    border-left: 2px solid rgb(var(--color-accent));
+    padding-left: 1.25rem;
+    font-style: italic;
+    color: rgb(var(--color-text-muted) / var(--color-text-muted-alpha));
+    margin: 2rem 0;
+  }
+  .prose strong {
+    color: rgb(var(--color-text));
+    font-weight: 600;
+  }
+  .prose img {
+    border-radius: 1rem;
+    margin: 2.5rem 0;
+  }
+  .prose hr {
+    border-color: rgb(var(--color-border) / var(--color-border-alpha));
+    margin: 3rem 0;
+  }
+  .prose table {
+    width: 100%;
+    margin-bottom: 2rem;
+    font-size: 0.875rem;
+    border-collapse: collapse;
+  }
+  .prose th {
+    text-align: left;
+    font-weight: 600;
+    color: rgb(var(--color-text));
+    background: rgb(var(--color-bg-mute) / 0.5);
+    padding: 0.6rem 0.9rem;
+    border: 1px solid rgb(var(--color-border) / var(--color-border-alpha));
+  }
+  .prose td {
+    padding: 0.6rem 0.9rem;
+    border: 1px solid rgb(var(--color-border) / var(--color-border-alpha));
+    color: rgb(var(--color-text-secondary) / var(--color-text-secondary-alpha));
+  }
+  .prose tr:nth-child(even) td {
+    background: rgb(var(--color-bg-mute) / 0.25);
+  }
+  .prose ul.contains-task-list {
+    list-style: none;
+    padding-left: 0.25rem;
+  }
+  .prose .task-list-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .prose .task-list-item input[type="checkbox"] {
+    accent-color: rgb(var(--color-accent));
+  }
+  .prose del {
+    color: rgb(var(--color-text-muted) / var(--color-text-muted-alpha));
+  }
+}
+
+/* ── Shiki dual-theme code blocks (inline CSS vars emitted by shiki) ── */
+pre.shiki {
+  background-color: var(--shiki-dark-bg);
+  color: var(--shiki-dark);
+  position: relative;
+}
+pre.shiki span {
+  color: var(--shiki-dark);
+}
+.light pre.shiki {
+  background-color: var(--shiki-light-bg);
+  color: var(--shiki-light);
+}
+.light pre.shiki span {
+  color: var(--shiki-light);
+}
+/* Language badge */
+pre.shiki[data-language] {
+  padding-top: 2.4rem;
+}
+pre.shiki[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 0.6rem;
+  left: 0.9rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(var(--color-text-muted) / 0.55);
+  background: rgb(var(--color-bg-mute) / 0.55);
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.375rem;
+  z-index: 1;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-text-muted) / 0.2);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-text-muted) / 0.35);
+}
+
+/* Selection */
+::selection {
+  background: rgb(var(--color-accent) / 0.2);
+  color: rgb(var(--color-text));
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Focus visible ring for keyboard navigation ── */
+*:focus-visible {
+  outline: 2px solid rgb(var(--color-accent) / 0.5);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+body.has-custom-bg .glass-card {
+  /* 容器已经很淡（0.20），卡片单独实一点（0.62）：
+     壁纸在容器空白处清清楚楚，正文所在卡片里则压得住字。
+     两层之间产生明暗差 → 更容易看出"面板 + 面板上的块"这种图层关系 */
+  background: rgb(var(--color-bg-soft) / 0.62);
+  border-color: rgb(var(--color-border) / 0.15);
+}
+body.has-custom-bg .backdrop-blur-md,
+body.has-custom-bg .backdrop-blur-xl,
+body.has-custom-bg .backdrop-blur-2xl {
+  --tw-backdrop-blur: blur(4px);
+}
+
+/* ══ 内容容器：淡色板 + 明确边界（2026-10-28 第三次调整）══
+   目标是「能看出背景前面盖了一层」，而不是把背景糊掉：
+     · 不要 blur        —— 壁纸该清楚就清楚，模糊反而看不出壁纸本身
+     · 不要实色         —— 实色把壁纸完全挡住，成了一片死黑
+     · 不要纯透明       —— 纯透明完全没有图层感，像没有面板
+   所以：很低的填充（0.20）+ 一条细边框 + 浮起阴影 + 顶部内高光。
+   边界比填充更重要 —— 人眼判断"这里有一层"靠的是轮廓，不是遮挡程度。 */
+.page-transition-wrap > div[class*="max-w-"] {
+  background-color: rgb(var(--color-bg) / 0.20);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 16px;
+  box-shadow:
+    0 30px 90px -24px rgb(0 0 0 / 0.78),   /* 浮起：说明板子在壁纸之上（2026-10-28 加深一档） */
+    0 6px 18px -6px rgb(0 0 0 / 0.48),     /* 贴边投影，让轮廓更实 */
+    inset 0 1px 0 rgb(255 255 255 / 0.10); /* 顶部内高光：玻璃切边的感觉 */
+}
+.light .page-transition-wrap > div[class*="max-w-"] {
+  background-color: rgb(var(--color-bg) / 0.30);
+  border-color: rgb(0 0 0 / 0.07);
+  box-shadow:
+    0 30px 90px -24px rgb(0 0 0 / 0.30),
+    0 6px 18px -6px rgb(0 0 0 / 0.12),
+    inset 0 1px 0 rgb(255 255 255 / 0.60);
+}
+/* 导航横向滚动时不显示滚动条 (移动端) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
+/* ══ 看板猫宠物动画 (2026-09-07) ══ */
+@keyframes pet-jump {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-16px) scale(1.05, 0.95); }
+  60% { transform: translateY(0) scale(0.96, 1.04); }
+  80% { transform: translateY(-5px); }
+}
+.pet-anim-jump { animation: pet-jump 0.7s ease; }
+@keyframes pet-angry {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-2deg); }
+  40% { transform: translateX(6px) rotate(2deg); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.pet-anim-angry { animation: pet-angry 0.6s ease; }
+@keyframes pet-eat {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(0.92, 1.08); }
+  50% { transform: scale(1.05, 0.93); }
+  70% { transform: scale(0.95, 1.05); }
+}
+.pet-anim-eat { animation: pet-eat 0.8s ease; }
+/* 小鱼干飞入: 元素 JS 定位到猫嘴, 动画仅做位移/缩放 */
+@keyframes pet-fish-in {
+  from { transform: translate(150px, -60px) rotate(18deg) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  to { transform: translate(0, 0) rotate(0) scale(0.32); opacity: 1; }
+}
+@keyframes pet-fish-in-r {
+  from { transform: translate(-150px, -60px) rotate(-18deg) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  to { transform: translate(0, 0) rotate(0) scale(0.32); opacity: 1; }
+}
+.pet-fish-left { animation: pet-fish-in 1s cubic-bezier(0.5, 0.05, 0.6, 0.9) forwards; }
+.pet-fish-right { animation: pet-fish-in-r 1s cubic-bezier(0.5, 0.05, 0.6, 0.9) forwards; }
+/* 加分飘字 */
+@keyframes pet-rise {
+  0% { transform: translate(-50%, 0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-50%, -72px); opacity: 0; }
+}
+.pet-rise { animation: pet-rise 1.5s ease-out forwards; }
+/* 气泡入场 */
+@keyframes pet-bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.pet-bubble-in { animation: pet-bubble-in 0.22s ease-out; }
+/* 隐藏后的小圆点呼吸 */
+@keyframes pet-dot-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.75; }
+}
+.pet-dot { animation: pet-dot-breathe 3s ease-in-out infinite; }
+
+/* ══ 知识库正文(Obsidian vault 镜像)═════════════════════
+   callout 已转成 "> 💡 **标题** + 内容" 的引用块,
+   这里把它渲染成有背景的卡片,而不是默认的斜体引用 */
+.kb-note-body blockquote {
+  border-left: 3px solid rgb(var(--color-accent) / 0.55);
+  background: rgb(var(--color-accent) / 0.07);
+  border-radius: 0 0.75rem 0.75rem 0;
+  padding: 0.9rem 1.1rem;
+  margin: 1.25rem 0;
+  font-style: normal;
+  color: rgb(var(--color-text-secondary) / var(--color-text-secondary-alpha));
+}
+.kb-note-body blockquote p { margin: 0.35rem 0; }
+.kb-note-body blockquote p:first-child { margin-top: 0; }
+.kb-note-body blockquote p:last-child { margin-bottom: 0; }
+.kb-note-body blockquote blockquote {
+  margin: 0.6rem 0 0;
+  background: transparent;
+  border-left-color: rgb(var(--color-accent) / 0.3);
+  padding: 0.2rem 0 0.2rem 0.9rem;
+}
+.kb-note-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1.25rem auto;
+  display: block;
+}
+.kb-note-body table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+/* ── 长内容不撑破容器（移动端必看）── */
+.kb-note-body {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+/* 行内代码：长串允许断行，否则会把整段撑出屏幕 */
+.kb-note-body :not(pre) > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+/* 代码块：自身横向滚动，不撑页面 */
+.kb-note-body pre {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.kb-note-body pre > code {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.kb-note-body h1, .kb-note-body h2, .kb-note-body h3 { scroll-margin-top: 5rem; }
+
+/* ── 侧栏细滚动条（知识库目录树 / 本页目录 TOC）── */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 20%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+.thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.thin-scroll::-webkit-scrollbar-track { background: transparent; }
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 999px;
+  transition: background 0.2s;
+}
+.thin-scroll:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 32%, transparent);
+}
+
+/* 小屏隐藏横向滚动条（列表页目录） */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.kb-note-body a { color: rgb(var(--color-accent)); text-decoration: none; }
+.kb-note-body a:hover { text-decoration: underline; }
+
+/* ══════════════════════════════════════════════════════════════
+   统一表面材质（2026-10-28）
+   参考「奶油小屋」的做法：阴影用主题色，不用黑色。
+   1. [class~="bg-bg-soft"] 精确匹配完整 class token，
+      不会误伤 hover:bg-bg-soft（否则透明元素上会出现空洞阴影）
+   2. 排除 rounded-full（小圆点/胶囊不需要投影）
+   3. 排除已带 shadow-* 的元素（尊重显式声明的光晕等特例）
+   ══════════════════════════════════════════════════════════════ */
+[class~="bg-bg-soft"][class*="rounded-"]:not([class*="rounded-full"]):not([class*="shadow-"]):not(input):not(textarea):not(select),
+[class~="bg-bg-mute"][class*="rounded-"]:not([class*="rounded-full"]):not([class*="shadow-"]):not(input):not(textarea):not(select) {
+  box-shadow: var(--shadow-surface);
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+[class~="bg-bg-soft"][class*="rounded-"]:not([class*="rounded-full"]):not([class*="shadow-"]):not(input):not(textarea):not(select):hover,
+[class~="bg-bg-mute"][class*="rounded-"]:not([class*="rounded-full"]):not([class*="shadow-"]):not(input):not(textarea):not(select):hover {
+  box-shadow: var(--shadow-surface-hover);
+}
+
+/* 表单控件保持「只有边框、无投影」，避免输入区显得脏 */
+input[class~="bg-bg-soft"],
+textarea[class~="bg-bg-soft"],
+select[class~="bg-bg-soft"] {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class~="bg-bg-soft"][class*="rounded-"],
+  [class~="bg-bg-mute"][class*="rounded-"] {
+    transition: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   三面翻转卡（知识库右栏）
+   把「统计 / 最近更新 / 目录分布」三个挂件叠进同一个卡位，
+   靠 rotateY 切换 —— 挂件密度上去了，纵向占位只算一个。
+   ══════════════════════════════════════════════════════════════ */
+.flip-stage {
+  position: relative;
+  height: 268px;
+  perspective: 1200px;
+}
+
+.flip-cube {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-cube {
+    transition: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   标题衬线化 —— 给标题「印刷品 / 编辑感」。
+   2026-10-28：统一为霞鹜文楷（与全站正文同一套），
+   不再混 Georgia / 宋体，避免标题与正文是两种气质。
+   ══════════════════════════════════════════════════════════════ */
+.serif-title {
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-feature-settings: "palt" 1;
+  letter-spacing: 0.01em;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   全站宽度标准（2026-10-28）
+
+   历史问题：内容宽度曾有 6 种（760/768/1024/1152/1360/1400/1440），
+   而导航栏内部容器写死 max-w-5xl = 1024px 居中 →
+     · 打开宽页面（1440）→ 导航比内容窄 416px → 「头小身子大」
+     · 打开窄页面（768）→ 导航比内容宽 256px → 「头大身子小」
+   导航在任何页面都不平衡，因为没有页面恰好是 1024。
+
+   修法（两层，缺一不可）：
+   ① 导航/页脚改为「全宽通栏」——视觉边界 = 视口，不参与宽度比较。
+      logo 贴最左、菜单贴最右，参考 blog.liveout.cn（1905px 通栏）。
+   ② 内容宽度收敛成 3 档，新页面只准用这三档，不要再造新值。
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --w-shell: 1440px; /* 外壳：知识库列表 / 笔记详情 / 手柄等宽页面 */
+  --w-list: 1024px;  /* 列表：文章列表、归档、关于等单列页（= max-w-5xl）*/
+  --w-read: 760px;   /* 阅读：正文宽度，约 36 个中文字/行 */
+}
+
+/* ══════════════════════════════════════════════════════════════
+   霞鹜文楷 Lite（LXGW WenKai Lite, SIL OFL 1.1 免费商用）
+   用途：首页超大标题 / 时间流条目标题。
+   字体本体在 public/fonts/lxgw/，97 片 woff2 靠 unicode-range
+   按需加载（单片约 41KB），不会一次拉 3.9MB。
+   ══════════════════════════════════════════════════════════════ */
+.font-wenkai {
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-feature-settings: "palt" 1;
+}
+
+/* 首页右栏「最近笔记」纵向滚动 —— 对应 liveout 首页那栏歌词
+   渲染两份内容 + translateY(-50%) 实现无缝循环；
+   每条用 margin-bottom 而非父级 gap，否则 -50% 会差一个 gap 而抖动。 */
+.notes-marquee {
+  animation: marquee-y 38s linear infinite;
+}
+.notes-marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee-y {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-marquee {
+    animation: none;
+  }
+}

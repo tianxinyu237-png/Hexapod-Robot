@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>六足 · 本机调试台（手柄控制）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230ea5e9'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#111620; --panel2:#171b25; --line:#232a38;
+    --txt:#d6dbe6; --dim:#7c8699; --accent:#0ea5e9; --purple:#c084fc;
+    --amber:#f5a623; --green:#2bd6a0; --red:#ff6b6b;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  #app{display:flex;width:100%;height:100%}
+
+  /* 左：3D */
+  #stage{flex:1;position:relative;min-width:0}
+  #stage canvas{display:block}
+  #title3d{position:absolute;top:18px;left:20px;font-size:12px;color:var(--dim);letter-spacing:.5px}
+  #title3d b{color:var(--purple);font-weight:600}
+  #padstate{position:absolute;top:18px;right:20px;text-align:right;font-size:11.5px;
+    line-height:1.7;color:var(--dim)}
+  #padstate b{color:var(--green)}
+  #padstate .nopad{color:var(--amber)}
+
+  #hud{position:absolute;left:18px;bottom:18px;right:18px;display:flex;align-items:center;
+    gap:14px;flex-wrap:wrap;padding:11px 15px;border-radius:12px;
+    background:rgba(17,22,32,.88);border:1px solid var(--line);backdrop-filter:blur(10px)}
+  #hud .lbl{font-size:11px;color:var(--dim);white-space:nowrap}
+  .btn{padding:5px 12px;border-radius:7px;cursor:pointer;font-size:12px;background:var(--panel2);
+    color:var(--txt);border:1px solid var(--line);font-family:inherit;transition:.13s;white-space:nowrap}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.on{background:rgba(14,165,233,.16);border-color:var(--accent);color:var(--accent)}
+  .btn.danger.on{background:rgba(255,107,107,.16);border-color:var(--red);color:var(--red)}
+  #hud input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:3px;
+    background:#2a3242;border-radius:3px;outline:none;cursor:pointer}
+  #hud input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+    border-radius:50%;background:var(--accent);border:0;cursor:pointer}
+  #hud .spacer{flex:1}
+  #fps{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* 右：18 舵机读数 */
+  #side{width:322px;flex:none;background:var(--panel);border-left:1px solid var(--line);
+    display:flex;flex-direction:column;overflow:hidden}
+  #side h2{padding:14px 16px 10px;font-size:13px;font-weight:600;letter-spacing:.3px;
+    border-bottom:1px solid var(--line)}
+  #side h2 span{color:var(--accent)}
+  #servos{flex:1;overflow-y:auto;padding:10px 12px}
+  #servos::-webkit-scrollbar{width:8px}
+  #servos::-webkit-scrollbar-thumb{background:#242c3a;border-radius:4px}
+
+  .leg{margin-bottom:11px}
+  .leg .nm{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);
+    letter-spacing:.5px;margin-bottom:5px}
+  .leg .nm em{font-style:normal;color:var(--purple)}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+  .row .k{width:44px;flex:none;font-size:10.5px;color:var(--dim);font-family:Consolas,monospace}
+  .row .bar{flex:1;height:5px;background:#1a212c;border-radius:3px;position:relative;overflow:hidden}
+  .row .bar .c{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--accent)}
+  .row .v{width:52px;text-align:right;font-size:10.5px;font-family:Consolas,monospace;
+    color:#9aa6b8;font-variant-numeric:tabular-nums}
+  .row .v.hot{color:var(--accent)}
+
+  #footer{border-top:1px solid var(--line);padding:10px 14px;font-size:10.5px;
+    color:var(--dim);line-height:1.8}
+  #footer b{color:var(--txt)}
+  #footer code{color:var(--purple);font-family:Consolas,monospace}
+
+  #tip{position:absolute;left:20px;top:52px;font-size:11px;color:#4a5263;line-height:1.8}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="title3d">HEXAPOD <b>18 DOF</b> · GAIT SIMULATOR</div>
+    <div id="padstate"><span class="nopad">未检测到手柄</span><br>键盘 WASD / QE 也能控</div>
+    <div id="tip">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+
+    <div id="hud">
+      <span class="lbl">步态</span>
+      <button class="btn on" id="btnGait">三角步态</button>
+      <span class="lbl">速度</span>
+      <input id="speed" type="range" min="0" max="100" value="45" />
+      <span class="lbl" id="spdTxt" style="width:34px">45%</span>
+      <span class="lbl">抬腿</span>
+      <input id="lift" type="range" min="0" max="100" value="50" />
+      <button class="btn danger" id="btnStop">急停</button>
+      <button class="btn" id="btnAuto">自动演示</button>
+      <span class="spacer"></span>
+      <span id="fps">—</span>
+    </div>
+  </main>
+
+  <aside id="side">
+    <h2>19 舵机角度 · <span>实时</span></h2>
+    <div id="servos"></div>
+    <div id="footer">
+      左摇杆 <b>前后 / 横移</b>　右摇杆 <b>转向 / 升降</b><br>
+      <b>LB</b> 换步态　<b>A</b> 急停　<b>Back</b> 高度回中<br>
+      <code>角度 = 90 + 关节偏角</code>，可直接对照真机舵机
+    </div>
+  </aside>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+/* ══════════ 1. 尺寸（硬件到货后只改这里） ══════════ */
+const CFG = {
+  bodyR: 62, bodyThick: 6, standH: 75,
+  coxa: 25, femur: 55, tibia: 90,
+  femurBaseDeg: 15,                 // 站立时股段仰角
+  tibiaRelDeg: -105,                // 胫段相对股段的角度（让脚落地）
+  legAngles: [0, 45, 135, 180, 225, 315],
+  legNames: ['右中','右前','左前','左中','左后','右后'],
+  swingDeg: 16,                     // 水平摆幅
+  liftDeg: 20,                      // 抬腿角度
+}
+
+/* ══════════ 2. 场景 ══════════ */
+const stage = document.getElementById('stage')
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x0b0d12)
+scene.fog = new THREE.Fog(0x0b0d12, 700, 1500)
+
+const camera = new THREE.PerspectiveCamera(42, 1, 1, 4000)
+camera.position.set(300, 300, 480)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFShadowMap
+stage.appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.08
+controls.target.set(0, 55, 0)
+controls.minDistance = 180
+controls.maxDistance = 1200
+
+scene.add(new THREE.HemisphereLight(0x9db8ff, 0x0a0c11, 1.0))
+const key = new THREE.DirectionalLight(0xffffff, 2.0)
+key.position.set(240, 420, 280); key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+const d = 420
+Object.assign(key.shadow.camera, { left:-d, right:d, top:d, bottom:-d, near:1, far:1500 })
+scene.add(key)
+const rim = new THREE.DirectionalLight(0xc084fc, 1.1)
+rim.position.set(-280, 160, -260)
+scene.add(rim)
+
+const grid = new THREE.GridHelper(1000, 40, 0x1d2534, 0x141a24)
+grid.position.y = -0.5
+scene.add(grid)
+
+/* ══════════ 3. 材质 ══════════ */
+const MAT = {
+  body:  new THREE.MeshStandardMaterial({ color:0x0ea5e9, metalness:.35, roughness:.42 }),
+  top:   new THREE.MeshStandardMaterial({ color:0x1c6f9c, metalness:.3,  roughness:.6 }),
+  link:  new THREE.MeshStandardMaterial({ color:0xc084fc, metalness:.25, roughness:.5 }),
+  servo: new THREE.MeshStandardMaterial({ color:0xf5a623, metalness:.5,  roughness:.35 }),
+  horn:  new THREE.MeshStandardMaterial({ color:0xe8eaf0, metalness:.7,  roughness:.3 }),
+  foot:  new THREE.MeshStandardMaterial({ color:0x2bd6a0, metalness:.1,  roughness:.8 }),
+}
+
+/* ══════════ 4. 机体 ══════════ */
+const root = new THREE.Group()
+scene.add(root)
+
+const bodyPlate = new THREE.Mesh(
+  new THREE.CylinderGeometry(CFG.bodyR, CFG.bodyR, CFG.bodyThick, 6), MAT.body)
+bodyPlate.position.y = CFG.standH
+bodyPlate.rotation.y = Math.PI / 6
+bodyPlate.castShadow = bodyPlate.receiveShadow = true
+root.add(bodyPlate)
+
+const boardPlate = new THREE.Mesh(
+  new THREE.CylinderGeometry(CFG.bodyR*0.72, CFG.bodyR*0.72, 2.4, 6), MAT.top)
+boardPlate.position.y = CFG.standH + 9
+boardPlate.rotation.y = Math.PI / 6
+boardPlate.castShadow = true
+root.add(boardPlate)
+
+/* ══════════ 5. 六条腿（三层关节层级） ══════════ */
+const SHOULDER_R = CFG.bodyR * Math.cos(Math.PI/6)
+const D2R = THREE.MathUtils.degToRad
+const legs = []
+
+function makeLeg(deg, name, idx) {
+  const rad = D2R(deg)
+  const legRoot = new THREE.Group()
+  legRoot.position.set(Math.sin(rad)*SHOULDER_R, CFG.standH, Math.cos(rad)*SHOULDER_R)
+  legRoot.rotation.y = rad - Math.PI/2      // 局部 +X 指向外
+  root.add(legRoot)
+
+  // ── coxa（绕 Y 水平摆）
+  const coxaPivot = new THREE.Group()
+  legRoot.add(coxaPivot)
+
+  const coxaLink = new THREE.Mesh(
+    new THREE.BoxGeometry(CFG.coxa, 7, 7), MAT.link)
+  coxaLink.position.x = CFG.coxa/2
+  coxaLink.castShadow = true
+  coxaPivot.add(coxaLink)
+
+  const s1 = new THREE.Mesh(new THREE.BoxGeometry(12.5, 20, 22.5), MAT.servo)
+  s1.position.set(6, 1, 0); s1.rotation.y = Math.PI/2; s1.castShadow = true
+  coxaPivot.add(s1)
+
+  // ── femur（绕 Z 抬落）
+  const femurPivot = new THREE.Group()
+  femurPivot.position.x = CFG.coxa
+  coxaPivot.add(femurPivot)
+
+  const femurLink = new THREE.Mesh(
+    new THREE.BoxGeometry(CFG.femur, 6.4, 6.4), MAT.link)
+  femurLink.position.x = CFG.femur/2
+  femurLink.castShadow = true
+  femurPivot.add(femurLink)
+
+  const s2 = new THREE.Mesh(new THREE.BoxGeometry(12.5, 20, 22.5), MAT.servo)
+  s2.position.set(4, 0, 0); s2.rotation.y = Math.PI/2; s2.castShadow = true
+  femurPivot.add(s2)
+
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 1.6, 16), MAT.horn)
+  horn.position.set(9, 0, 0); horn.rotation.z = Math.PI/2; horn.castShadow = true
+  femurPivot.add(horn)
+
+  // ── tibia（绕 Z 伸展）
+  const tibiaPivot = new THREE.Group()
+  tibiaPivot.position.x = CFG.femur
+  femurPivot.add(tibiaPivot)
+
+  const tibiaLink = new THREE.Mesh(
+    new THREE.BoxGeometry(CFG.tibia, 5.6, 5.6), MAT.link)
+  tibiaLink.position.x = CFG.tibia/2
+  tibiaLink.castShadow = true
+  tibiaPivot.add(tibiaLink)
+
+  const s3 = new THREE.Mesh(new THREE.BoxGeometry(12.5, 20, 22.5), MAT.servo)
+  s3.position.set(0, -3, 0); s3.rotation.y = Math.PI/2; s3.castShadow = true
+  tibiaPivot.add(s3)
+
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(4.5, 12, 10), MAT.foot)
+  foot.position.x = CFG.tibia - 2
+  foot.castShadow = true
+  tibiaPivot.add(foot)
+
+  const leg = { legRoot, coxaPivot, femurPivot, tibiaPivot, name, idx,
+                phaseOffset: (idx % 2 === 0) ? 0 : Math.PI,   // 三角步态：相邻相位差 180°
+                a:{coxa:0, femur:CFG.femurBaseDeg, tibia:CFG.tibiaRelDeg} }
+  legs.push(leg)
+  return leg
+}
+
+CFG.legAngles.forEach((deg, i) => makeLeg(deg, CFG.legNames[i], i))
+
+/* ══════════ 6. 输入状态 ══════════ */
+const input = {
+  vx: 0, vy: 0, turn: 0, height: 0,      // -1..1
+  stop: false, gait: 0, speed: 0.45, lift: 0.5,
+  padConnected: false, autoDemo: false,
+}
+const keys = {}
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true })
+window.addEventListener('keyup',   e => { keys[e.key.toLowerCase()] = false })
+
+/* ══════════ 7. 手柄 ══════════ */
+const DEAD = 0.12
+const curve = v => {
+  const a = Math.abs(v)
+  if (a < DEAD) return 0
+  const m = (a - DEAD) / (1 - DEAD)
+  return Math.sign(v) * m * m
+}
+let prevLB = false, prevA = false
+
+function readPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : []
+  let pad = null
+  for (const p of pads) if (p && p.connected) { pad = p; break }
+
+  if (!pad) {
+    input.padConnected = false
+    if (!input.autoDemo) { applyKeyboard(); }
+    return
+  }
+  input.padConnected = true
+  const ax = pad.axes, bt = pad.buttons
+
+  if (input.autoDemo) return
+
+  input.vx = -curve(ax[1] ?? 0)          // 上推 = 前进
+  input.vy = curve(ax[0] ?? 0)
+  input.turn = curve(ax[2] ?? 0)
+  input.height = -curve(ax[3] ?? 0)
+
+  const lb = !!(bt[4]?.pressed), a = !!(bt[0]?.pressed)
+  if (lb && !prevLB) input.gait = (input.gait + 1) % 2
+  if (bt[8]?.pressed) input.height = 0
+  input.stop = a
+  prevLB = lb; prevA = a
+}
+
+function applyKeyboard() {
+  if (input.stop) return
+  let x = 0, y = 0
+  if (keys['w']) y += 1
+  if (keys['s']) y -= 1
+  if (keys['a']) x -= 1
+  if (keys['d']) x += 1
+  if (keys['q']) input.turn = -0.8
+  else if (keys['e']) input.turn = 0.8
+  else if (!input.padConnected) input.turn = 0
+  input.vx = y; input.vy = x
+  if (keys['r']) input.height += 0.01
+  if (keys['f']) input.height -= 0.01
+  input.height = THREE.MathUtils.clamp(input.height, -1, 1)
+}
+
+/* ══════════ 8. 步态引擎 ══════════ */
+let gaitPhase = 0
+const DUTY = 0.5      // 支撑相占比
+
+/**
+ * 给定相位 p∈[0,1)，返回 {swing, lift}
+ * swing: +1 脚最前 → -1 脚最后
+ * lift : 0 落地 → 1 最高
+ */
+function gaitAt(p) {
+  if (p < DUTY) {
+    const s = p / DUTY
+    return { swing: 1 - 2*s, lift: 0 }            // 支撑相：前 → 后
+  }
+  const s = (p - DUTY) / (1 - DUTY)
+  return { swing: -1 + 2*s, lift: Math.sin(s * Math.PI) }  // 摆动相：后 → 前，抬起
+}
+
+function updateGait(dt) {
+  const dragging = Math.abs(input.vx) + Math.abs(input.vy) + Math.abs(input.turn)
+  const moving = !input.stop && dragging > 0.02
+
+  // 相位推进：速度 + 输入强度
+  const spd = input.speed * (0.4 + 0.9 * Math.min(1, dragging))
+  if (moving) gaitPhase += dt * (0.9 + 2.6 * spd)
+
+  // 三角步态 / 波纹步态
+  const legPhaseSpread = input.gait === 0 ? 0 : Math.PI / 3
+
+  legs.forEach((leg, i) => {
+    const ph = (gaitPhase + leg.phaseOffset + (input.gait ? i * legPhaseSpread : 0)) % (Math.PI*2)
+    const p = (ph / (Math.PI*2)) % 1
+    const g = gaitAt(p)
+
+    // 幅度随输入缩放（停下时归零并回到站立姿态）
+    const amp = moving ? 1 : 0
+    const swingAmp = CFG.swingDeg * input.speed * amp
+    const liftAmp = CFG.liftDeg * input.lift * amp
+
+    // 摆动相抬腿，支撑相压地
+    let femurDeg = CFG.femurBaseDeg + g.lift * liftAmp
+    let tibiaDeg = CFG.tibiaRelDeg - g.lift * liftAmp * 1.15
+
+    // 身体升降：整体把股段压低/抬高
+    femurDeg += input.height * 14
+    tibiaDeg += input.height * -8
+
+    // 水平摆：步态摆幅 + 平移方向 + 转向
+    let coxaDeg = g.swing * swingAmp
+    coxaDeg += input.vy * 12                                  // 横移
+    coxaDeg += input.turn * (i < 3 ? 1 : 1) * 14              // 转向（同向偏）
+
+    // 前后速度影响：腿整体前倾/后倾
+    const foreAft = input.vx * 8
+    coxaDeg += 0
+
+    leg.a.coxa = coxaDeg
+    leg.a.femur = femurDeg
+    leg.a.tibia = tibiaDeg
+
+    // 平滑过渡（避免硬跳，跟真舵机的缓动一致）
+    const k = 1 - Math.pow(0.001, dt)
+    leg.coxaPivot.rotation.y  += (D2R(coxaDeg)  - leg.coxaPivot.rotation.y)  * k
+    leg.femurPivot.rotation.z += (D2R(femurDeg) - leg.femurPivot.rotation.z) * k
+    leg.tibiaPivot.rotation.z += (D2R(tibiaDeg) - leg.tibiaPivot.rotation.z) * k
+
+    // 前后平移：整体腿根前后微移（视觉上像在走）
+    leg.legRoot.position.y = CFG.standH + Math.sin(p * Math.PI * 2) * 0
+  })
+
+  // 机体随速度轻微俯仰
+  root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, input.vx * 0.045, 1 - Math.pow(0.002, dt))
+  root.rotation.z = THREE.MathUtils.lerp(root.rotation.z, -input.vy * 0.045, 1 - Math.pow(0.002, dt))
+}
+
+/* ══════════ 9. 右侧 18 舵机读数 ══════════ */
+const servosEl = document.getElementById('servos')
+const refs = []
+legs.forEach(leg => {
+  const wrap = document.createElement('div')
+  wrap.className = 'leg'
+  wrap.innerHTML = `<div class="nm"><span>${leg.name}腿</span><em>#${leg.idx}</em></div>`
+  const rowRefs = {}
+  ;['coxa','femur','tibia'].forEach((j, ji) => {
+    const row = document.createElement('div')
+    row.className = 'row'
+    row.innerHTML = `<span class="k">${['coxa','femur','tibia'][ji]}</span>
+      <div class="bar"><div class="c"></div></div><span class="v">90.0°</span>`
+    wrap.appendChild(row)
+    rowRefs[j] = { bar: row.querySelector('.c'), val: row.querySelector('.v') }
+  })
+  servosEl.appendChild(wrap)
+  refs.push(rowRefs)
+})
+
+function updateServoReadout() {
+  legs.forEach((leg, i) => {
+    ;['coxa','femur','tibia'].forEach(j => {
+      const deg = leg.a[j]
+      const servo = 90 + deg               // 关节偏角 → 舵机角
+      const r = refs[i][j]
+      const off = THREE.MathUtils.clamp(deg / 60, -1, 1)
+      r.bar.style.width = Math.abs(off) * 50 + '%'
+      r.bar.style.left = off < 0 ? 'auto' : '50%'
+      r.bar.style.right = off < 0 ? '50%' : 'auto'
+      r.val.textContent = servo.toFixed(1) + '°'
+      r.val.classList.toggle('hot', Math.abs(deg) > 12)
+    })
+  })
+}
+
+/* ══════════ 10. 面板交互 ══════════ */
+const btnGait = document.getElementById('btnGait')
+const btnStop = document.getElementById('btnStop')
+const btnAuto = document.getElementById('btnAuto')
+const spd = document.getElementById('speed')
+const spdTxt = document.getElementById('spdTxt')
+const liftEl = document.getElementById('lift')
+const padStateEl = document.getElementById('padstate')
+
+btnGait.onclick = () => {
+  input.gait = (input.gait + 1) % 2
+  btnGait.textContent = input.gait === 0 ? '三角步态' : '波纹步态'
+  btnGait.classList.toggle('on', input.gait === 0)
+}
+btnStop.onclick = () => {
+  input.stop = !input.stop
+  btnStop.classList.toggle('on', input.stop)
+}
+btnAuto.onclick = () => {
+  input.autoDemo = !input.autoDemo
+  btnAuto.classList.toggle('on', input.autoDemo)
+  if (input.autoDemo) { input.vx = 0.7; input.vy = 0; input.turn = 0 }
+}
+spd.oninput = e => {
+  input.speed = e.target.value / 100
+  spdTxt.textContent = e.target.value + '%'
+}
+liftEl.oninput = e => { input.lift = e.target.value / 100 }
+
+/* ══════════ 11. 主循环 ══════════ */
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight
+  renderer.setSize(w, h, false)
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(stage)
+resize()
+
+let last = performance.now(), frames = 0, fpsT = last, fps = 60
+const fpsEl = document.getElementById('fps')
+
+function tick(now) {
+  requestAnimationFrame(tick)
+  const dt = Math.min(0.05, (now - last) / 1000)
+  last = now
+
+  readPad()
+  updateGait(dt)
+  updateServoReadout()
+  controls.update()
+  renderer.render(scene, camera)
+
+  frames++
+  if (now - fpsT > 600) {
+    fps = Math.round(frames * 1000 / (now - fpsT))
+    frames = 0; fpsT = now
+    fpsEl.textContent = `${fps} fps · 18 舵机`
+
+    padStateEl.innerHTML = input.padConnected
+      ? `<b>手柄已连接</b><br>${input.stop ? '<span style="color:#ff6b6b">急停中</span>' : '运行中'}`
+      : `<span class="nopad">未检测到手柄</span><br>键盘 WASD / QE 也能控`
+  }
+}
+requestAnimationFrame(tick)
+
+// 调试钩子：方便无头验证
+window.__hex = { legs, input, CFG, gaitPhase: () => gaitPhase }
+console.log('[hexapod-live] legs =', legs.length, ' CFG =', JSON.stringify(CFG.legAngles))
+</script>
+</body>
+</html>

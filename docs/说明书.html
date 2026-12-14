@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>六足机器人 · 快速上手</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #1a1a1a; font-size: 10.5pt; line-height: 1.55;
+    margin: 0 auto; max-width: 180mm;
+  }
+  h1 { font-size: 19pt; margin: 0 0 2mm; letter-spacing: .5px; }
+  .sub { color: #666; font-size: 9pt; margin: 0 0 6mm; }
+  h2 {
+    font-size: 11.5pt; margin: 6mm 0 2.5mm; padding-left: 7px;
+    border-left: 3px solid #0ea5e9;
+  }
+  .step { display: flex; gap: 8px; margin: 0 0 3mm; }
+  .num {
+    flex: 0 0 21px; height: 21px; border-radius: 50%;
+    background: #0ea5e9; color: #fff; font-weight: 700; font-size: 10pt;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step b { display: block; font-size: 10.5pt; margin-bottom: 1px; }
+  .step p { margin: 0; color: #333; }
+  code {
+    background: #f1f5f9; padding: 1px 5px; border-radius: 3px;
+    font-family: Consolas, monospace; font-size: 9.5pt; color: #b91c1c;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th, td { border: 1px solid #d4d4d8; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-weight: 600; }
+  td:first-child { white-space: nowrap; color: #b91c1c; font-weight: 600; width: 26mm; }
+  .note {
+    background: #fffbeb; border-left: 3px solid #f59e0b;
+    padding: 6px 10px; font-size: 9pt; margin: 3mm 0; color: #78350f;
+  }
+  .lamps { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 9pt; margin: 0 0 2mm; }
+  .lamps span::before {
+    content: ""; display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: #d4d4d8; margin-right: 5px; vertical-align: 1px;
+  }
+  hr { border: 0; border-top: 1px solid #e4e4e7; margin: 5mm 0; }
+  .foot { font-size: 8pt; color: #999; text-align: center; margin-top: 5mm; }
+</style>
+</head>
+<body>
+
+<h1>六足机器人 · 快速上手</h1>
+<p class="sub">第一次使用只需配一次网，之后上电就自动连。</p>
+
+<h2>一、三步配网</h2>
+
+<div class="step">
+  <div class="num">1</div>
+  <div>
+    <b>上电，连机器人的热点</b>
+    <p>给机器人上电。手机或电脑搜 WiFi，连名为 <code>HEXAPOD-XXXX</code> 的热点（后四位是这台机器的编号，无密码）。</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="num">2</div>
+  <div>
+    <b>打开配网页，填 WiFi</b>
+    <p>连上热点后，浏览器打开 <code>http://192.168.4.1</code>，选中你家的 WiFi、输入密码、点保存。机器人会自动重启。</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="num">3</div>
+  <div>
+    <b>等它自己连上</b>
+    <p>重启后机器人自动连接你家的 WiFi，约 10 秒。连上后就不会再开热点了。</p>
+  </div>
+</div>
+
+<div class="note">
+  <b>只能连 2.4G 的 WiFi。</b>5G 频段连不上，这是芯片限制不是故障。<br>
+  <b>想重新配网：</b>让机器人连不上原来那个 WiFi（关掉路由器或改密码），它会等 20 秒超时后自动退回配网模式，重做第 1 步即可。
+</div>
+
+<h2>二、控制机器人</h2>
+
+<div class="step">
+  <div class="num">1</div>
+  <div>
+    <b>双击「六足调试台.exe」</b>
+    <p>出现一个小窗口，六盏灯显示各环节状态。点「启动全部」，等灯变绿。</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="num">2</div>
+  <div>
+    <b>点「打开网页」</b>
+    <p>浏览器自动打开控制台。用键盘 <code>W A S D</code> 走，或接手柄操作。摄像头画面和调试信息都在同一页。</p>
+  </div>
+</div>
+
+<div class="lamps">
+  <span>页面 = 本地网页服务</span>
+  <span>桥 = 电脑端转发程序</span>
+  <span>相机 = 摄像头接收</span>
+  <span>手柄 = 无线手柄</span>
+  <span>串口 = USB 线直连</span>
+  <span>板子 = 机器人本体</span>
+</div>
+<p style="font-size:9pt;color:#666;margin:0 0 3mm;">
+  前四盏绿就能用。串口和板子两盏是给维修用的：没插 USB 线、或者机器人在充电没通电时，它们红是正常的。
+</p>
+
+<h2>三、故障对照表</h2>
+
+<table>
+  <tr><th>现象</th><th>原因 / 怎么办</th></tr>
+
+  <tr>
+    <td>搜不到 HEXAPOD 热点</td>
+    <td>说明它已经配过网，正在自动连接。<b>不是故障。</b>想重配见上面「想重新配网」。</td>
+  </tr>
+
+  <tr>
+    <td>连上热点，但 192.168.4.1 打不开</td>
+    <td>手机的移动数据没关，连上热点后自动跳回 4G/5G 了。<b>关掉移动数据</b>再打开网页。<br>电脑上则确认没有开代理/VPN。</td>
+  </tr>
+
+  <tr>
+    <td>配网提示成功，但机器人连不上</td>
+    <td>① 密码输错；② 连的是 5G 频段（只支持 2.4G）；③ 路由器开了「AP 隔离」。<br>三种都会表现为：等 20 秒后热点重新出现。</td>
+  </tr>
+
+  <tr>
+    <td>热点一直不消失</td>
+    <td>机器人还没连上，正常。它在配网模式里等。按上一条查原因。</td>
+  </tr>
+
+  <tr>
+    <td>双击 exe 没反应 / 闪一下就没了</td>
+    <td>看 exe 同目录下有没有 <code>bridge-crash.log</code> 或 <code>camera-crash.log</code>，里面有具体原因。</td>
+  </tr>
+
+  <tr>
+    <td>网页打得开，但「页面」灯是红的</td>
+    <td>3002 端口被别的程序占了，程序会在 3 秒内自动改用 3003/3004。等一会刷新页面。</td>
+  </tr>
+
+  <tr>
+    <td>页面灯绿，「桥」灯红</td>
+    <td>点「启动全部」。还不行就看日志区最后几行。</td>
+  </tr>
+
+  <tr>
+    <td>桥灯绿，「板子」灯红</td>
+    <td>机器人没开电、没连上 WiFi、或者 IP 变了。点「启动全部」重新发现一次。<br>确认机器人和电脑在同一个 WiFi 下。</td>
+  </tr>
+
+  <tr>
+    <td>灯全绿，但机器人不动</td>
+    <td>① 舵机电源没插（主板单独供电不够带 18 个舵机）；② 机器人进入了调试死等状态，断电重开。</td>
+  </tr>
+
+  <tr>
+    <td>网页变成「未连接」，几秒后又好了</td>
+    <td>正常，是在自动重连。WiFi 信号弱时会这样，把路由器挪近一点。</td>
+  </tr>
+</table>
+
+<hr>
+
+<h2>四、日常使用要点</h2>
+<p style="margin:0 0 2mm;">
+  <b>每次用：</b>先给机器人上电（等它 10 秒连上 WiFi），再双击 exe。<b>顺序反了也能用</b>，只是要等灯自己变绿。<br>
+  <b>用完：</b>先关 exe，再断机器人电源。<br>
+  <b>充电：</b>机器人上有充电口，边充边用会影响舵机功率，建议充满再用。
+</p>
+
+<p class="foot">遇到表里没有的问题，记下六盏灯的状态和日志区最后三行，联系售后。</p>
+
+</body>
+</html>

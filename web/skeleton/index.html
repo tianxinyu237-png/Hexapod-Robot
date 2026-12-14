@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>六足机器人 · 结构拆解台（骨架版）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230ea5e9'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #12151d;
+    --panel2: #171b25;
+    --line: #232a38;
+    --txt: #d6dbe6;
+    --dim: #7c8699;
+    --accent: #0ea5e9;   /* 天蓝 */
+    --purple: #c084fc;   /* 暗紫 */
+    --amber: #f5a623;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--txt);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; width: 100%; height: 100%; }
+
+  /* ── 左侧面板 ── */
+  #panel {
+    width: 300px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #brand { padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  #brand h1 { font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+  #brand h1 span { color: var(--accent); }
+  #brand p { margin-top: 5px; font-size: 11.5px; color: var(--dim); line-height: 1.5; }
+
+  #tree { flex: 1; overflow-y: auto; padding: 10px 8px 20px; }
+  #tree::-webkit-scrollbar { width: 8px; }
+  #tree::-webkit-scrollbar-thumb { background: #242c3a; border-radius: 4px; }
+
+  .group { margin-bottom: 4px; }
+  .group > .head {
+    font-size: 10.5px; letter-spacing: 1.2px; color: var(--dim);
+    padding: 8px 8px 5px; text-transform: uppercase;
+  }
+  .item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 7px; cursor: pointer;
+    font-size: 13px; color: var(--txt); user-select: none;
+    transition: background .13s, color .13s;
+  }
+  .item:hover { background: var(--panel2); }
+  .item.active { background: rgba(14,165,233,.14); color: var(--accent); }
+  .item .dot {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: var(--line);
+  }
+  .item.active .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .item .tag { margin-left: auto; font-size: 10px; color: var(--dim); }
+
+  .sub { padding-left: 14px; margin-left: 9px; border-left: 1px solid var(--line); }
+
+  /* ── 右侧 3D ── */
+  #stage { flex: 1; position: relative; }
+  #stage canvas { display: block; }
+
+  #hud {
+    position: absolute; left: 20px; bottom: 20px; right: 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 12px;
+    background: rgba(18,21,29,.86); border: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  #hud .label { font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+  #hud input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 190px; height: 3px;
+    background: #2a3242; border-radius: 3px; outline: none; cursor: pointer;
+  }
+  #hud input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: 0; cursor: pointer;
+    box-shadow: 0 0 10px rgba(14,165,233,.7);
+  }
+  .btn {
+    padding: 6px 13px; border-radius: 7px; cursor: pointer; font-size: 12px;
+    background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
+    transition: all .13s; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.on { background: rgba(14,165,233,.16); border-color: var(--accent); color: var(--accent); }
+  #hud .spacer { flex: 1; }
+  #stat { font-size: 11px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  #title3d {
+    position: absolute; top: 20px; left: 20px;
+    font-size: 12px; color: var(--dim); letter-spacing: .5px;
+  }
+  #title3d b { color: var(--purple); font-weight: 600; }
+
+  #tip {
+    position: absolute; top: 20px; right: 20px; text-align: right;
+    font-size: 11px; color: var(--dim); line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <div id="brand">
+      <h1>六足机器人 · <span>结构拆解台</span></h1>
+      <p>骨架版 · 用几何体代表零件<br>点左侧层级看拆解，拖右侧旋转</p>
+    </div>
+    <div id="tree"></div>
+  </aside>
+
+  <main id="stage">
+    <div id="title3d">HEXAPOD <b>18 DOF</b> · EXPLODED VIEW</div>
+    <div id="tip">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+
+    <div id="hud">
+      <span class="label">拆解</span>
+      <input id="explode" type="range" min="0" max="100" value="0" />
+      <span id="pct" class="label" style="width:38px">0%</span>
+      <button class="btn" id="btnRotate">自动旋转</button>
+      <button class="btn" id="btnWire">线框</button>
+      <button class="btn" id="btnReset">复位</button>
+      <span class="spacer"></span>
+      <span id="stat">—</span>
+    </div>
+  </main>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+/* ══════════════════════════════════════════════════════════════
+   1. 尺寸表 —— 全部毫米，跟真实零件同一个量级
+   硬件到了以后，这里换成实测值就行，其它代码不用动
+   ══════════════════════════════════════════════════════════════ */
+const CFG = {
+  body:   { radius: 62, thickness: 6, standH: 75 },   // 机体六边形半径 / 厚 / 站立时机体高度
+  leg:    { coxa: 25, femur: 55, tibia: 90 },         // 三段连杆长度
+  servo:  { w: 22.5, h: 20, d: 12.5 },                // MG90S 实测：22.5×20×12.5
+  legAngles: [0, 45, 135, 180, 225, 315],             // 右中 右前 左前 左中 左后 右后（度）
+  legNames: ['右中腿', '右前腿', '左前腿', '左中腿', '左后腿', '右后腿'],
+}
+
+/* ══════════════════════════════════════════════════════════════
+   2. 场景 / 相机 / 灯光 / 控制
+   ══════════════════════════════════════════════════════════════ */
+const stage = document.getElementById('stage')
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x0b0d12)
+scene.fog = new THREE.Fog(0x0b0d12, 620, 1250)
+
+const camera = new THREE.PerspectiveCamera(42, 1, 1, 4000)
+camera.position.set(300, 350, 540)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFShadowMap
+stage.appendChild(renderer.domElement)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.enableDamping = true
+controls.dampingFactor = 0.075
+controls.target.set(0, 52, 0)
+controls.minDistance = 160
+controls.maxDistance = 1400
+
+// 灯
+scene.add(new THREE.HemisphereLight(0x9db8ff, 0x0a0c11, 1.05))
+const key = new THREE.DirectionalLight(0xffffff, 2.0)
+key.position.set(220, 400, 260)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+const d = 400
+Object.assign(key.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 1400 })
+scene.add(key)
+const rim = new THREE.DirectionalLight(0xc084fc, 1.1)
+rim.position.set(-260, 150, -240)
+scene.add(rim)
+
+// 地面网格
+const grid = new THREE.GridHelper(900, 36, 0x1d2534, 0x141a24)
+grid.position.y = -0.5
+scene.add(grid)
+
+/* ══════════════════════════════════════════════════════════════
+   3. 材质
+   ══════════════════════════════════════════════════════════════ */
+const MAT = {
+  body:   new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: .35, roughness: .42 }),
+  bodyTop:new THREE.MeshStandardMaterial({ color: 0x1c6f9c, metalness: .3,  roughness: .6 }),
+  link:   new THREE.MeshStandardMaterial({ color: 0xc084fc, metalness: .25, roughness: .5 }),
+  servo:  new THREE.MeshStandardMaterial({ color: 0xf5a623, metalness: .5,  roughness: .35 }),
+  horn:   new THREE.MeshStandardMaterial({ color: 0xe8eaf0, metalness: .7,  roughness: .3 }),
+  wire:   new THREE.MeshStandardMaterial({ color: 0x2bd6a0, metalness: .1,  roughness: .8 }),
+}
+const ALL_MATS = Object.values(MAT)
+
+/* ══════════════════════════════════════════════════════════════
+   4. 零件注册表 —— 拆解动画全靠它
+   part = { obj, home(Vector3), dir(Vector3 归一化), stage(拆解档位权重) }
+   ══════════════════════════════════════════════════════════════ */
+const parts = []
+const root = new THREE.Group()
+scene.add(root)
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+
+/**
+ * 注册一个零件
+ * @param obj   Object3D
+ * @param dir   拆解方向（单位向量，相对机体原点）
+ * @param tier  拆解档位：1=腿整体外移 2=段进一步分离 3=舵机脱离
+ */
+function register(obj, dir, tier) {
+  obj.userData.home = obj.position.clone()
+  obj.userData.dir = dir.clone().normalize()
+  obj.userData.tier = tier
+  parts.push(obj)
+  return obj
+}
+
+/* 盒子（连杆 / 舵机） */
+function box(w, h, d, mat, dir, tier) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+  m.castShadow = true
+  m.receiveShadow = true
+  register(m, dir, tier)
+  return m
+}
+
+/* 六棱柱（机体） */
+function hexPlate(radius, thick, mat, dir, tier) {
+  const g = new THREE.CylinderGeometry(radius, radius, thick, 6)
+  const m = new THREE.Mesh(g, mat)
+  m.castShadow = true
+  m.receiveShadow = true
+  m.rotation.y = Math.PI / 6
+  register(m, dir, tier)
+  return m
+}
+
+/* ══════════════════════════════════════════════════════════════
+   5. 机体
+   ══════════════════════════════════════════════════════════════ */
+const bodyGroup = new THREE.Group()
+root.add(bodyGroup)
+
+const bodyPlate = hexPlate(CFG.body.radius, CFG.body.thickness, MAT.body, V(0, 1, 0), 2)
+bodyPlate.position.y = CFG.body.standH
+bodyGroup.add(bodyPlate)
+
+// 顶板（电控板示意）
+const boardPlate = hexPlate(CFG.body.radius * 0.72, 2.4, MAT.bodyTop, V(0, 1, 0), 3)
+boardPlate.position.y = CFG.body.standH + 9
+bodyGroup.add(boardPlate)
+
+// 板上的两个"PCB"方块（ESP32 + PCA9685 示意）
+const esp = box(28, 4, 18, MAT.horn, V(0, 1, .2), 3)
+esp.position.set(-12, CFG.body.standH + 13, -8)
+bodyGroup.add(esp)
+
+const pca = box(26, 4, 16, MAT.horn, V(0, 1, .2), 3)
+pca.position.set(14, CFG.body.standH + 13, 6)
+bodyGroup.add(pca)
+
+// 重心标记（小球）
+const cogBall = new THREE.Mesh(
+  new THREE.SphereGeometry(4.2, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0x2bd6a0, emissive: 0x0d6b50, emissiveIntensity: .8 })
+)
+cogBall.position.set(0, CFG.body.standH, 0)
+register(cogBall, V(0, 1, 0), 3)
+bodyGroup.add(cogBall)
+
+/* ══════════════════════════════════════════════════════════════
+   6. 六条腿 —— 每条腿一个 Group，内部按三段折线摆
+      坐标全部在"腿的局部坐标系"里：X = 沿腿向外，Y = 上
+   ══════════════════════════════════════════════════════════════ */
+const legs = []   // { group, name, parts:[...], inner:Group }
+
+const SHOULDER_R = CFG.body.radius * Math.cos(Math.PI / 6)   // 肩点半径（六边形内切圆）
+const { coxa, femur, tibia } = CFG.leg
+
+// 站立姿态的关节坐标（局部 X-Y 平面，单位 mm）
+const JOINT = (() => {
+  const FEM_ANG = 15                                     // femur 仰角
+  const r = THREE.MathUtils.degToRad
+  const p0 = { x: 0, y: 0 }                              // 肩点
+  const p1 = { x: coxa, y: 0 }                           // coxa 末端
+  const p2 = { x: p1.x + femur * Math.cos(r(FEM_ANG)),   // 膝
+               y: p1.y + femur * Math.sin(r(FEM_ANG)) }
+  const p3 = { x: p2.x, y: -CFG.body.standH }            // 脚（垂直落地）
+  return { p0, p1, p2, p3 }
+})()
+/** 在两点之间放一根方杆 */
+function linkBetween(a, b, thickness, mat, dir, tier) {
+  const ax = new THREE.Vector3(a.x, a.y, 0)
+  const bx = new THREE.Vector3(b.x, b.y, 0)
+  const len = ax.distanceTo(bx)
+  const mid = ax.clone().add(bx).multiplyScalar(.5)
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, thickness, thickness), mat)
+  m.position.copy(mid)
+  m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x)
+  m.castShadow = true
+  m.receiveShadow = true
+  register(m, dir, tier)
+  return m
+}
+
+CFG.legAngles.forEach((deg, i) => {
+  const rad = THREE.MathUtils.degToRad(deg)
+
+  // 腿的朝向：让局部 +X 指向外
+  const legGroup = new THREE.Group()
+  legGroup.rotation.y = rad - Math.PI / 2
+  legGroup.position.set(
+    Math.sin(rad) * SHOULDER_R,
+    CFG.body.standH,
+    Math.cos(rad) * SHOULDER_R
+  )
+  root.add(legGroup)
+
+  // 出去的方向（世界系）——拆解就沿它推开
+  const outward = V(Math.sin(rad), 0.12, Math.cos(rad))
+
+  const inner = new THREE.Group()
+  legGroup.add(inner)
+
+  // ① 髋（coxa）连杆
+  inner.add(linkBetween(JOINT.p0, JOINT.p1, 7, MAT.link, outward, 1))
+
+  // ② 股（femur）连杆
+  const femurLink = linkBetween(JOINT.p1, JOINT.p2, 6.4, MAT.link,
+    V(Math.sin(rad), .3, Math.cos(rad)), 2)
+  inner.add(femurLink)
+
+  // ③ 胫（tibia）连杆
+  const tibiaLink = linkBetween(JOINT.p2, JOINT.p3, 5.6, MAT.link,
+    V(Math.sin(rad), -0.25, Math.cos(rad)), 3)
+  inner.add(tibiaLink)
+
+  // ④ 三个舵机（MG90S）
+  const { w, h, d: dd } = CFG.servo
+
+  const s1 = box(dd, h, w, MAT.servo, outward, 2)          // 髋舵机
+  s1.position.set(JOINT.p0.x + 6, JOINT.p0.y + 1, 0)
+  s1.rotation.y = Math.PI / 2
+  inner.add(s1)
+
+  const s2 = box(dd, h, w, MAT.servo, V(Math.sin(rad), .5, Math.cos(rad)), 3)  // 股舵机
+  s2.position.set(JOINT.p1.x + 4, JOINT.p1.y, 0)
+  s2.rotation.y = Math.PI / 2
+  inner.add(s2)
+
+  const s3 = box(dd, h, w, MAT.servo, V(Math.sin(rad), -0.5, Math.cos(rad)), 3) // 胫舵机
+  s3.position.set(JOINT.p2.x, JOINT.p2.y - 3, 0)
+  s3.rotation.y = Math.PI / 2
+  inner.add(s3)
+
+  // ⑤ 舵盘
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 1.6, 16), MAT.horn)
+  horn.position.set(JOINT.p1.x + 9, JOINT.p1.y, 0)
+  horn.rotation.z = Math.PI / 2
+  horn.castShadow = true
+  register(horn, V(Math.sin(rad), .6, Math.cos(rad)), 3)
+  inner.add(horn)
+
+  // ⑥ 脚垫
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 10), MAT.wire)
+  foot.position.set(JOINT.p3.x, JOINT.p3.y, 0)
+  foot.castShadow = true
+  register(foot, V(Math.sin(rad), -0.3, Math.cos(rad)), 3)
+  inner.add(foot)
+
+  legs.push({ group: legGroup, inner, name: CFG.legNames[i], idx: i })
+})
+
+/* ══════════════════════════════════════════════════════════════
+   7. 拆解引擎
+      tier 1 → 推 62mm，tier 2 → 推 105mm，tier 3 → 推 150mm
+      t 是 0..1 的全局拆解进度
+   ══════════════════════════════════════════════════════════════ */
+const TIER_DIST = { 1: 36, 2: 64, 3: 92 }
+let explodeTarget = 0      // 目标进度
+let explodeCurrent = 0     // 当前进度（平滑用）
+let legFilter = -1         // -1 = 全部；否则只拆某一条腿
+
+function applyExplode(t) {
+  for (const p of parts) {
+    const home = p.userData.home
+    const dir = p.userData.dir
+    const dist = (TIER_DIST[p.userData.tier] || 60) * t
+    p.position.copy(home).addScaledVector(dir, dist)
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   8. 左侧面板（层级树）
+   ══════════════════════════════════════════════════════════════ */
+const tree = document.getElementById('tree')
+
+function makeGroup(title) {
+  const g = document.createElement('div')
+  g.className = 'group'
+  if (title) {
+    const h = document.createElement('div')
+    h.className = 'head'
+    h.textContent = title
+    g.appendChild(h)
+  }
+  tree.appendChild(g)
+  return g
+}
+
+function makeItem(parent, label, tag, onClick) {
+  const el = document.createElement('div')
+  el.className = 'item'
+  el.innerHTML = `<span class="dot"></span><span>${label}</span>` +
+                 (tag ? `<span class="tag">${tag}</span>` : '')
+  el.onclick = () => {
+    ;[...parent.parentElement.querySelectorAll('.item')].forEach(n => n.classList.remove('active'))
+    el.classList.add('active')
+    onClick()
+  }
+  parent.appendChild(el)
+  return el
+}
+
+// ── 整机形态 ──
+const gOverview = makeGroup('整机形态')
+makeItem(gOverview, '合拢（装配状态）', '0%', () => {
+  setExplode(0)
+  setStatus('整机装配态 · 18 个舵机全部就位')
+})
+makeItem(gOverview, '爆炸图（全拆）', '100%', () => {
+  setExplode(1)
+  setStatus('全拆解 · 共 66 个零件')
+})
+
+// ── 部件拆解 ──
+const gParts = makeGroup('部件拆解')
+makeItem(gParts, '机体 / 电控板', '', () => {
+  setExplode(0.55); setStatus('机体 + 主控 + 驱动板 · 顶板抬起')
+})
+makeItem(gParts, '腿部总成 ×6', '', () => {
+  setExplode(0.6); setStatus('六条腿整体外移 · 看清肩部安装位')
+})
+
+// ── 单条腿 ──
+const gLegs = makeGroup('单腿拆解')
+const subLegs = document.createElement('div')
+subLegs.className = 'sub'
+gLegs.appendChild(subLegs)
+
+legs.forEach(leg => {
+  makeItem(subLegs, leg.name, `${leg.idx}`, () => {
+    setExplode(0.75)
+    // 单独高亮这条腿：其余腿合拢
+    parts.forEach(p => {
+      const inThisLeg = leg.inner.children.includes(p) || leg.inner === p.parent
+      if (!inThisLeg && p.userData.tier > 1) {
+        // 不属于这条腿且是二级以上零件 → 暂时压回去
+      }
+    })
+    setStatus(`${leg.name} · coxa / femur / tibia 三段 + 3 个 MG90S`)
+  })
+})
+
+// ── 子系统（对应真实模型的零件分组）──
+const gSub = makeGroup('子系统')
+makeItem(gSub, '机身与结构', '', () => { setExplode(.5); setStatus('机体板 / 顶板 / 安装柱') })
+makeItem(gSub, '动力系统', '', () => { setExplode(.8); setStatus('18 × MG90S 金属齿舵机') })
+makeItem(gSub, '关节传动', '', () => { setExplode(.7); setStatus('舵盘 / 连杆 / 脚垫') })
+makeItem(gSub, '电控与供电', '', () => { setExplode(.9); setStatus('ESP32 + 2×PCA9685 + 5V 电源') })
+
+// ── 元件级 ──
+const gComp = makeGroup('元件级拆解')
+makeItem(gComp, '舵机内部', '', () => {
+  setExplode(1); setStatus('舵机 = 外壳 + 电机 + 齿轮组 + 电位器（骨架版未建模）')
+})
+
+/* ══════════════════════════════════════════════════════════════
+   9. 底部控制条
+   ══════════════════════════════════════════════════════════════ */
+const slider = document.getElementById('explode')
+const pctEl = document.getElementById('pct')
+const statEl = document.getElementById('stat')
+
+function setExplode(v) {
+  explodeTarget = v
+  slider.value = Math.round(v * 100)
+  pctEl.textContent = Math.round(v * 100) + '%'
+}
+function setStatus(s) { statEl.textContent = s }
+
+slider.oninput = e => {
+  explodeTarget = e.target.value / 100
+  pctEl.textContent = e.target.value + '%'
+}
+
+const btnRotate = document.getElementById('btnRotate')
+btnRotate.onclick = () => {
+  controls.autoRotate = !controls.autoRotate
+  controls.autoRotateSpeed = 1.1
+  btnRotate.classList.toggle('on', controls.autoRotate)
+}
+
+let wireOn = false
+const btnWire = document.getElementById('btnWire')
+btnWire.onclick = () => {
+  wireOn = !wireOn
+  ALL_MATS.forEach(m => { m.wireframe = wireOn })
+  btnWire.classList.toggle('on', wireOn)
+}
+
+document.getElementById('btnReset').onclick = () => {
+  setExplode(0)
+  controls.autoRotate = false
+  btnRotate.classList.remove('on')
+  camera.position.set(300, 350, 540)
+  controls.target.set(0, 52, 0)
+  setStatus('已复位')
+}
+
+/* ══════════════════════════════════════════════════════════════
+   10. 尺寸自适应 + 主循环
+   ══════════════════════════════════════════════════════════════ */
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight
+  renderer.setSize(w, h, false)
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(stage)
+resize()
+
+let frames = 0, fpsT = performance.now(), fps = 60
+
+function tick() {
+  requestAnimationFrame(tick)
+
+  // 拆解进度平滑
+  if (Math.abs(explodeCurrent - explodeTarget) > 0.0005) {
+    explodeCurrent += (explodeTarget - explodeCurrent) * 0.14
+    applyExplode(explodeCurrent)
+  }
+
+  controls.update()
+  renderer.render(scene, camera)
+
+  frames++
+  const now = performance.now()
+  if (now - fpsT > 600) {
+    fps = Math.round(frames * 1000 / (now - fpsT))
+    frames = 0; fpsT = now
+    if (!statEl.textContent || statEl.textContent.startsWith('—') || statEl.dataset.live) {
+      statEl.textContent = `${parts.length} 个零件 · ${fps} fps`
+      statEl.dataset.live = '1'
+    }
+  }
+}
+setStatus('—')
+tick()
+
+// 首次提示
+setTimeout(() => {
+  const el = document.querySelector('#tree .item')
+  if (el) el.classList.add('active')
+}, 60)
+
+console.log('[hexapod-skeleton] parts =', parts.length)
+</script>
+</body>
+</html>

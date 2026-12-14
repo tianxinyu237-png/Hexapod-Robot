@@ -1,65 +1,72 @@
-# ---- Keil / MDK 编译产物 ----
-MDK-ARM/hexapod_robot/*.o
-MDK-ARM/hexapod_robot/*.d
-MDK-ARM/hexapod_robot/*.crf
-MDK-ARM/hexapod_robot/*.axf
-MDK-ARM/hexapod_robot/*.hex
-MDK-ARM/hexapod_robot/*.lst
-MDK-ARM/hexapod_robot/*.map
-MDK-ARM/hexapod_robot/*.dep
-MDK-ARM/hexapod_robot/*.htm
-MDK-ARM/hexapod_robot/*.lnp
-MDK-ARM/hexapod_robot/*.sct
-MDK-ARM/hexapod_robot/*.__i
-MDK-ARM/hexapod_robot/*._ia
-MDK-ARM/hexapod_robot/*.iex
-MDK-ARM/hexapod_robot/*.build_log.htm
-MDK-ARM/hexapod_robot/Objects/
-MDK-ARM/hexapod_robot/Listings/
-MDK-ARM/*.uvguix.*
-MDK-ARM/*.uvoptx
-MDK-ARM/JLinkLog.txt
-MDK-ARM/RTE/
-!MDK-ARM/hexapod_robot.uvprojx
-
-# ---- 手工备份 / 临时改动 ----
-*.bak
-*.bak_*
-*.bak-*
-*.mine_*
-*.orig
-*.rej
-*.log
-
-# ---- 调试台 / 上位机 ----
-bridge/serial.log
-*.pyc
+# ── Python ──
 __pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ── Node / Next.js ──
 node_modules/
 .next/
+out/
+dist/
+*.tsbuildinfo
+.pnpm-store/
 
-# ---- 系统 / 编辑器 ----
-Thumbs.db
-desktop.ini
-.DS_Store
+# ── 构建产物（Keil / ESP-IDF / CMake）──
+build/
+Debug/
+Release/
+Objects/
+Listings/
+RTE/
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.bin
+*.elf
+*.map
+*.lst
+*.lnp
+*.dep
+*.iex
+*.su
+
+# ── 打包与运行产物 ──
+launcher/dist/
+launcher/build/
+*.exe
+runtime.json
+watchdog.lock
+*.err
+camera-crash.log
+
+# ── 日志与临时 ──
+*.log
+*.tmp
+*.bak
+*.bak_*
+*.old
+sdkconfig.old
+sdkconfig.bak*
+~$*
+
+# ── 编辑器 / 系统 ──
 .vscode/
 .idea/
+*.uvguix.*
+Thumbs.db
+.DS_Store
 
-# Keil 自动备份
-*.bak[0-9]*
-*.uvprojx.bak*
+# ── 本地配置与凭据（绝不入库）──
+.env
+.env.*
+*.local
+secrets.*
+# ESP32 的 WiFi 凭据存在设备 NVS 里，不在代码中；
+# 若你本地往 sdkconfig 里写了 SSID/密码，请先清掉再提交
 
-# ---- 本地备份目录 ----
-_bak/
-
-# ---- Keil / 编译输出日志（不是源码）----
-MDK-ARM/*.txt
-MDK-ARM/*.err
-espproject/tools/*.err
-
-# ---- ESP-IDF 构建产物 ----
-espproject/build/
-espproject/managed_components/
-
-# ---- ESP-IDF 配置备份 ----
-espproject/sdkconfig.bak*
+# ── ST HAL 驱动库：用 CubeMX 从 .ioc 重新生成，不入库 ──
+Drivers/

@@ -1,0 +1,216 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1440px;height:900px;background:#0b0d12;color:#d6dbe6;
+  font-family:"Microsoft YaHei","Segoe UI",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+.top{height:58px;flex:none;display:flex;align-items:center;padding:0 20px;gap:16px;
+  border-bottom:1px solid #212836}
+.top h1{font-size:15px;font-weight:600;letter-spacing:.3px}
+.top h1 em{color:#0ea5e9;font-style:normal}
+.top .sub{font-size:11.5px;color:#6b7688}
+.mbtn{margin-left:auto;display:flex;align-items:center;gap:9px;padding:7px 13px;border-radius:8px;
+  border:1px solid #262e3d;background:#151a24;cursor:pointer;color:#8b95a8;font-size:11px;
+  font-family:inherit}
+.mbtn b{color:#c3ccdb;font-size:12px;font-weight:600}
+.mbtn i{color:#5c6577;font-style:normal}
+.mbtn.on{border-color:#0ea5e9;background:rgba(14,165,233,.12)}
+.mbtn.on b{color:#0ea5e9} .mbtn.on i{color:#0ea5e9}
+.mbtn:first-of-type{margin-left:auto}
+
+.main{flex:1;display:flex;min-height:0}
+
+.left{width:330px;flex:none;border-right:1px solid #212836;display:flex;flex-direction:column}
+.lhead{padding:11px 16px 9px;font-size:10.5px;letter-spacing:1.2px;color:#6b7688;
+  border-bottom:1px solid #1a212c}
+.list{flex:1;overflow:hidden;padding:6px 8px}
+.item{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;
+  font-size:12.5px;cursor:pointer;margin-bottom:1px}
+.item:hover{background:#151a24}
+.item.sel{background:rgba(14,165,233,.13)}
+.item.sel .nm{color:#0ea5e9}
+.dot{width:6px;height:6px;border-radius:50%;background:#252d3b;flex:none}
+.item.sel .dot{background:#0ea5e9;box-shadow:0 0 8px #0ea5e9}
+.nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:10.5px;color:#5c6577;font-variant-numeric:tabular-nums}
+.qty{font-size:11px;color:#c084fc;width:24px;text-align:right;font-variant-numeric:tabular-nums}
+.badge{font-size:9.5px;padding:2px 6px;border-radius:4px;background:rgba(43,214,160,.13);
+  color:#2bd6a0;flex:none}
+.badge.over{background:rgba(255,107,107,.13);color:#ff6b6b}
+
+.ctr{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 42%,#141a26 0%,#0b0d12 72%)}
+.ctr img{width:74%;opacity:.95;filter:drop-shadow(0 0 40px rgba(14,165,233,.16))}
+.tag3d{position:absolute;top:16px;left:18px;font-size:11px;color:#5c6577;letter-spacing:.6px}
+.tag3d b{color:#c084fc}
+.hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:10.5px;color:#3f4757}
+
+.right{width:320px;flex:none;border-left:1px solid #212836;padding:14px}
+.dcard{border:1px solid #212836;border-radius:10px;background:#111620;padding:14px}
+.dhead{margin-bottom:11px}
+.dname{font-size:15px;font-weight:600;color:#e6ebf3}
+.den{font-size:10.5px;color:#5c6577;margin-top:3px;font-family:Consolas,monospace}
+.drow{display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;padding:4.5px 0;color:#7f8a9d}
+.drow b{color:#c8d1df;font-weight:500;font-variant-numeric:tabular-nums}
+.drow b.ok{color:#2bd6a0} .drow b.price{color:#0ea5e9;font-size:13px}
+.drow b.wait{color:#f5a623}
+.sep{height:1px;background:#1c232f;margin:8px 0}
+.dnote{font-size:10.5px;line-height:1.6;color:#6b7688;background:#0d121a;
+  border-radius:6px;padding:8px 10px;margin-bottom:8px}
+
+.bottom{height:78px;flex:none;border-top:1px solid #212836;display:flex;
+  align-items:center;padding:0 22px;gap:38px;background:#0d1118}
+.sum{display:flex;flex-direction:column;gap:3px}
+.sum span{font-size:10px;color:#5c6577;letter-spacing:.4px}
+.sum b{font-size:19px;font-weight:600;color:#d6dbe6;font-variant-numeric:tabular-nums;line-height:1}
+.sum b.price{color:#0ea5e9}
+.sum i{font-size:10px;color:#4a5263;font-style:normal;margin-top:2px}
+</style></head><body>
+
+<div class="top">
+  <h1>六足机器人 · <em>零件与材料</em></h1>
+  <div class="sub">PCrnjak 3D-printed-Hexapod · 29 件实测数据</div>
+  <button class="mbtn on"><b>PLA</b><span>PLA（FDM）</span><i>¥89</i></button><button class="mbtn"><b>PA12S</b><span>尼龙 PA12S（SLS）</span><i>¥377</i></button><button class="mbtn"><b>Resin</b><span>树脂 X（SLA）</span><i>¥275</i></button>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="lhead">零件清单</div>
+    <div class="list">
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">机体下壳</div>
+      <div class="meta">46.05 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge over">需付费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">机体上壳</div>
+      <div class="meta">43.75 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge over">需付费</span>
+    </div>
+    <div class="item sel">
+      <span class="dot"></span>
+      <div class="nm">髋节（右）</div>
+      <div class="meta">21.15 cm³</div>
+      <div class="qty">×3</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">髋节（左）</div>
+      <div class="meta">21.15 cm³</div>
+      <div class="qty">×3</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">股节</div>
+      <div class="meta">14.46 cm³</div>
+      <div class="qty">×6</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">胫节</div>
+      <div class="meta">35.52 cm³</div>
+      <div class="qty">×6</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">前支架</div>
+      <div class="meta">10.08 cm³</div>
+      <div class="qty">×2</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">9V电池仓</div>
+      <div class="meta">12.68 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">接收机支架</div>
+      <div class="meta">8.95 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">电池盖</div>
+      <div class="meta">15.82 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">后固定板</div>
+      <div class="meta">4.35 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">后固定板(Arduino)</div>
+      <div class="meta">3.88 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">电池铰链</div>
+      <div class="meta">0.74 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div>
+    <div class="item">
+      <span class="dot"></span>
+      <div class="nm">电池锁扣</div>
+      <div class="meta">0.74 cm³</div>
+      <div class="qty">×1</div>
+      <span class="badge">可免费</span>
+    </div></div>
+  </div>
+
+  <div class="ctr">
+    <div class="tag3d">HEXAPOD <b>18 DOF</b> · EXPLODED VIEW</div>
+    <img src="file:///D:/zhiyudalao123/hexapod-web/skeleton/_shots/01_assembled.png">
+    <div class="hint">点击左侧零件 → 高亮对应部位并显示材料 / 价格 / 打印状态</div>
+  </div>
+
+  <div class="right">
+  <div class="dcard">
+    <div class="dhead">
+      <div class="dname">髋节（右）</div>
+      <div class="den">coxa.STL</div>
+    </div>
+    <div class="drow"><span>需要</span><b>3 件</b></div>
+    <div class="drow"><span>尺寸</span><b>33.0 × 29.2 × 33.0 mm</b></div>
+    <div class="drow"><span>单件体积</span><b>7.05 cm³</b></div>
+    <div class="drow"><span>最小壁厚</span><b>1.75 mm</b></div>
+    <div class="drow"><span>嘉立创</span><b class="ok">✓ 符合免费券</b></div>
+    <div class="sep"></div>
+    <div class="drow"><span>材料</span><b>PLA（FDM）</b></div>
+    <div class="drow"><span>单件重量</span><b>8.7 g</b></div>
+    <div class="drow"><span>小计价格</span><b class="price">¥7.87</b></div>
+    <div class="sep"></div>
+    <div class="dnote">原版作者用的，便宜，够用</div>
+    <div class="drow"><span>打印状态</span><b class="wait">待下单</b></div>
+  </div></div>
+</div>
+
+<div class="bottom">
+  <div class="sum"><span>零件</span><b>29</b><i>件</i></div>
+  <div class="sum"><span>材料体积</span><b>239</b><i>cm³</i></div>
+  <div class="sum"><span>材料重量</span><b>297</b><i>g</i></div>
+  <div class="sum"><span>估算价格</span><b class="price">¥89</b><i>含机体</i></div>
+  <div class="sum"><span>免费券可打</span><b>2</b><i>件 / 张券</i></div>
+  <div class="sum"><span>进度</span><b>0</b><i>/ 29</i></div>
+</div>
+
+</body></html>

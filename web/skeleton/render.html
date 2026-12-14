@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>STL 预览</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b0d12}
+  canvas{display:block}
+</style>
+<script type="importmap">
+{"imports":{"three":"./node_modules/three/build/three.module.js",
+            "three/addons/":"./node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three'
+import { STLLoader } from 'three/addons/loaders/STLLoader.js'
+
+const file = new URLSearchParams(location.search).get('f') || 'coxa.STL'
+const size = 640
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x0e1118)
+
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20000)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setSize(size, size)
+renderer.setPixelRatio(1)
+document.body.appendChild(renderer.domElement)
+
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x1a2030, 1.5))
+const k = new THREE.DirectionalLight(0xffffff, 2.2); k.position.set(1, 1.4, 0.9); scene.add(k)
+const f = new THREE.DirectionalLight(0x6fb4ff, 1.0); f.position.set(-1, -0.6, -0.8); scene.add(f)
+
+const mat = new THREE.MeshStandardMaterial({
+  color: 0xc9d4e3, metalness: 0.25, roughness: 0.55,
+  flatShading: false, side: THREE.DoubleSide
+})
+const wireMat = new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.16 })
+
+window.__done = false
+window.__info = null
+
+new STLLoader().load('./_stl/' + file, geo => {
+  geo.computeBoundingBox()
+  const bb = geo.boundingBox
+  const c = new THREE.Vector3(); bb.getCenter(c)
+  const s = new THREE.Vector3(); bb.getSize(s)
+
+  geo.translate(-c.x, -c.y, -c.z)
+
+  const mesh = new THREE.Mesh(geo, mat)
+  scene.add(mesh)
+
+  // 描边，让结构更清楚
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), wireMat)
+  scene.add(edges)
+
+  // 自适应相机：把最长边塞满视野
+  const maxDim = Math.max(s.x, s.y, s.z)
+  const fovRad = camera.fov * Math.PI / 180
+  const dist = (maxDim / 2) / Math.tan(fovRad / 2) * 1.55
+
+  camera.position.set(dist * 0.78, dist * 0.62, dist * 0.86)
+  camera.lookAt(0, 0, 0)
+  camera.updateProjectionMatrix()
+
+  window.__info = {
+    x: +s.x.toFixed(1), y: +s.y.toFixed(1), z: +s.z.toFixed(1),
+    tris: geo.attributes.position.count / 3
+  }
+  renderer.render(scene, camera)
+  window.__done = true
+}, undefined, err => {
+  window.__info = { error: String(err) }
+  window.__done = true
+})
+</script>
+</body>
+</html>
